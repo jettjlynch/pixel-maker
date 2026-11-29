@@ -1,13 +1,9 @@
-// Runs the page's own pipeline (the engine block of web/index.html) in node on raw RGBA, prints the index grid as JSON.
-// usage: node js_harness.js <index.html> <rgba.bin> <w> <h> '<json options>'
+// Run web/engine.js on raw RGBA and print its index grid and palette as JSON.
+// usage: node js_harness.js <engine.js> <rgba.bin> <w> <h> '<json options>'
 const fs = require("fs");
-const [,, html, bin, w, h, optJson] = process.argv;
-const txt = fs.readFileSync(html, "utf8");
-const a = txt.indexOf("/* ---------- OKLab"), b = txt.indexOf("/* ---------- UI ---------- */");
-const presets = txt.slice(txt.indexOf("const PRESETS"), txt.indexOf("const BAYER"));
-const bayer = txt.slice(txt.indexOf("const BAYER"), txt.indexOf("\n", txt.indexOf("const BAYER")));
-const engine = txt.slice(a, b);
-const body = `"use strict"; const SUB=4, MAXSRC=1600; ${presets}\n${bayer}\n${engine}
+const [, , enginePath, bin, w, h, optJson] = process.argv;
+const txt = fs.readFileSync(enginePath, "utf8");
+const body = `${txt}\n
 const d = RGBA, W=${+w}, H=${+h}, n=W*H;
 const pl=new Float32Array(n), pa=new Float32Array(n), pb=new Float32Array(n), al=new Float32Array(n), t=new Float64Array(3);
 for (let i=0;i<n;i++){ const A=d[i*4+3]/255; al[i]=A; if(A>0){ rgb2lab(d[i*4]/255,d[i*4+1]/255,d[i*4+2]/255,t,0); pl[i]=t[0]*A; pa[i]=t[1]*A; pb[i]=t[2]*A; } }

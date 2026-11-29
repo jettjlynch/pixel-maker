@@ -1,7 +1,9 @@
-"""The web page and the Python package must make the same pixels. This runs the page's own engine (web/index.html)
-under node on raw RGBA and compares it, cell for cell, with the Python result. Fixed palettes are used so k-means
-seeds do not matter; the cell colours, edge snapping, grading, dither and palette matching all do.
-Skipped when node is not installed."""
+"""Compare the JavaScript and Python engines on the same raw source pixels.
+
+Covers sampling, edge cleanup, grading, dithering and palette mapping.
+Node-dependent tests are skipped when Node.js is unavailable.
+"""
+
 import json
 import re
 import shutil
@@ -17,23 +19,38 @@ from pixel_maker.palettes import PRESETS
 from test_nobleed import photo_like
 
 ROOT = Path(__file__).resolve().parent.parent
-HTML = ROOT / "web" / "index.html"
+ENGINE = ROOT / "web" / "engine.js"
 HARNESS = ROOT / "tests" / "js_harness.js"
-pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+pytestmark = pytest.mark.skipif(
+    shutil.which("node") is None, reason="node not installed"
+)
 
 
 def js_run(im, tmp_path, **opt):
     rgba = np.asarray(im.convert("RGBA"))
     f = tmp_path / "rgba.bin"
     f.write_bytes(rgba.tobytes())
-    out = subprocess.check_output(["node", str(HARNESS), str(HTML), str(f), str(im.width), str(im.height), json.dumps(opt)])
+    out = subprocess.check_output(
+        [
+            "node",
+            str(HARNESS),
+            str(ENGINE),
+            str(f),
+            str(im.width),
+            str(im.height),
+            json.dumps(opt),
+        ]
+    )
     r = json.loads(out)
     return np.array(r["idx"]).reshape(r["H"], r["W"]), np.array(r["pal"])
 
 
 def images():
     out = {"synthetic": photo_like()}
-    for name, f in (("wave", "great-wave-hokusai.jpg"), ("lions", "lions-riviere-1872.jpg")):
+    for name, f in (
+        ("wave", "great-wave-hokusai.jpg"),
+        ("lions", "lions-riviere-1872.jpg"),
+    ):
         p = ROOT / "examples" / "src" / f
         if p.exists():
             im = Image.open(p)
@@ -59,19 +76,40 @@ def test_cells_match_python(tmp_path, cells, palette):
         assert jidx.shape == p.idx.shape, name
         diff = (colours(jidx, jpal) != colours(p.idx, p.palette)).any(2)
         # float32 (JS) vs float64 (numpy) can flip a cell that sits exactly on a palette boundary: allow a hair, not a pattern
-        assert diff.sum() <= max(1, int(0.004 * diff.size)), "%s %d %s: %d of %d cells differ" % (name, cells, palette, diff.sum(), diff.size)
+        assert diff.sum() <= max(
+            1, int(0.004 * diff.size)
+        ), "%s %d %s: %d of %d cells differ" % (
+            name,
+            cells,
+            palette,
+            diff.sum(),
+            diff.size,
+        )
 
 
-@pytest.mark.parametrize("kw", [dict(edges=0.0), dict(edges=1.0), dict(levels=True, gamma=0.7), dict(dither=True)])
+@pytest.mark.parametrize(
+    "kw",
+    [dict(edges=0.0), dict(edges=1.0), dict(levels=True, gamma=0.7), dict(dither=True)],
+)
 def test_grading_edges_dither_match_python(tmp_path, kw):
     im = images()["synthetic"]
     jkw = dict(cells=48, palette="gameboy", **kw)
     jidx, jpal = js_run(im, tmp_path, **jkw)
-    pkw = dict(cells=48, palette="gameboy", edges=kw.get("edges", 0.6), levels=kw.get("levels", False),
-               gamma=kw.get("gamma", 1.0), dither="ordered" if kw.get("dither") else "none")
+    pkw = dict(
+        cells=48,
+        palette="gameboy",
+        edges=kw.get("edges", 0.6),
+        levels=kw.get("levels", False),
+        gamma=kw.get("gamma", 1.0),
+        dither="ordered" if kw.get("dither") else "none",
+    )
     p = pixelate(im, **pkw)
     diff = (colours(jidx, jpal) != colours(p.idx, p.palette)).any(2)
-    assert diff.sum() <= max(1, int(0.004 * diff.size)), "%s: %d of %d cells differ" % (kw, diff.sum(), diff.size)
+    assert diff.sum() <= max(1, int(0.004 * diff.size)), "%s: %d of %d cells differ" % (
+        kw,
+        diff.sum(),
+        diff.size,
+    )
 
 
 def test_mono_ramp_matches_python(tmp_path):
@@ -83,20 +121,37 @@ def test_mono_ramp_matches_python(tmp_path):
 
 
 def test_palette_lists_are_the_same_in_page_and_package():
-    html = HTML.read_text()
-    block = html[html.index("const PRESETS = {"):html.index("};", html.index("const PRESETS = {"))]
-    js = {m.group(1): re.findall(r"#[0-9a-f]{6}", m.group(2)) for m in re.finditer(r"^\s+(\w+):\[([^\]]*)\]", block, re.M)}
+    html = ENGINE.read_text()
+    block = html[
+        html.index("const PRESETS = {") : html.index(
+            "};", html.index("const PRESETS = {")
+        )
+    ]
+    js = {
+        m.group(1): re.findall(r"#[0-9a-f]{6}", m.group(2))
+        for m in re.finditer(r"^\s+(\w+):\s*\[([^\]]*)\]", block, re.M | re.S)
+    }
     assert js, "no palettes found in the page"
     for name, cols in js.items():
         assert PRESETS[name] == cols, name
-    for name in ("mint", "sunset", "vaporwave", "sepia", "mustang", "ocean", "gameboy", "pico8"):
+    for name in (
+        "mint",
+        "sunset",
+        "vaporwave",
+        "sepia",
+        "mustang",
+        "ocean",
+        "gameboy",
+        "pico8",
+    ):
         assert name in js
 
 
 def test_new_palettes_are_dark_to_light_ramps():
     from pixel_maker.core import rgb8_to_oklab
     from pixel_maker.palettes import hex_to_rgb
+
     for name in ("mint", "sunset", "sepia", "mustang", "ocean"):
         L = rgb8_to_oklab(np.array([hex_to_rgb(c) for c in PRESETS[name]]))[:, 0]
-        assert L[0] < 0.2, name                      # starts near black
+        assert L[0] < 0.2, name  # starts near black
         assert L[:8].max() > 0.6 or L.max() > 0.85, name

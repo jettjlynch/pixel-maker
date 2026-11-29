@@ -1,5 +1,6 @@
 """Proof that nothing bleeds: every output cell is exactly one palette colour, the grid size is exact,
 and the PNG / SVG writers add no colours of their own."""
+
 import re
 
 import numpy as np
@@ -49,13 +50,19 @@ def test_every_cell_is_one_palette_colour_and_count_is_exact(kw):
 
     scale = 7
     out = np.asarray(res.to_image(scale))
-    assert out.shape[:2] == (H * scale, W * scale)           # integer upscale, exact
+    assert out.shape[:2] == (H * scale, W * scale)  # integer upscale, exact
     pal = {tuple(int(v) for v in c) for c in res.palette}
     for cy in range(H):
         for cx in range(W):
-            block = out[cy * scale:(cy + 1) * scale, cx * scale:(cx + 1) * scale].reshape(-1, 3)
+            block = out[
+                cy * scale : (cy + 1) * scale, cx * scale : (cx + 1) * scale
+            ].reshape(-1, 3)
             colours = {tuple(int(v) for v in p) for p in block}
-            assert len(colours) == 1, "cell (%d,%d) holds %d colours" % (cx, cy, len(colours))
+            assert len(colours) == 1, "cell (%d,%d) holds %d colours" % (
+                cx,
+                cy,
+                len(colours),
+            )
             assert colours <= pal
     # and the whole image uses no colour outside the palette
     assert {tuple(int(v) for v in p) for p in out.reshape(-1, 3)} <= pal
@@ -104,14 +111,20 @@ def test_svg_matches_png_cell_for_cell():
     res = pixelate(photo_like(), cells=24, colors=7)
     scale = 10
     svg = to_svg(res, scale)
-    assert 'shape-rendering="crispEdges"' in svg and "<image" not in svg and "filter" not in svg
+    assert (
+        'shape-rendering="crispEdges"' in svg
+        and "<image" not in svg
+        and "filter" not in svg
+    )
     canvas = np.zeros((res.idx.shape[0] * scale, res.idx.shape[1] * scale, 3), np.uint8)
     for g in re.finditer(r'<g fill="#([0-9a-f]{6})">(.*?)</g>', svg):
         col = np.array(hex_to_rgb(g.group(1)), np.uint8)
-        for x, y, w, h in re.findall(r'<rect x="(\d+)" y="(\d+)" width="(\d+)" height="(\d+)"/>', g.group(2)):
+        for x, y, w, h in re.findall(
+            r'<rect x="(\d+)" y="(\d+)" width="(\d+)" height="(\d+)"/>', g.group(2)
+        ):
             x, y, w, h = map(int, (x, y, w, h))
-            assert all(v % scale == 0 for v in (x, y, w, h))      # integer cell coords
-            canvas[y:y + h, x:x + w] = col
+            assert all(v % scale == 0 for v in (x, y, w, h))  # integer cell coords
+            canvas[y : y + h, x : x + w] = col
     assert np.array_equal(canvas, np.asarray(res.to_image(scale)))
 
 

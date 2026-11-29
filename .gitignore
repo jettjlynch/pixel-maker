@@ -14,3 +14,10 @@ build/
 *.dSYM/
 .DS_Store
 evidence/
+
+# Private working notes
+BUILD_LOG.md
+PLAN.md
+
+# Browser test dependencies
+node_modules/

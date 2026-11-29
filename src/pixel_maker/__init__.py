@@ -1,3 +1,5 @@
+"""Public image conversion API."""
+
 from .core import Result, pixelate, load
 from .svg import to_svg
 
