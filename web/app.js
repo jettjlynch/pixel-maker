@@ -593,24 +593,10 @@ document.addEventListener("paste", (ev) => {
   if (f) loadFile(f);
 });
 
-function prepareSample(button, image) {
-  const c = button.querySelector("canvas");
-  c.width = 240;
-  c.height = 120;
-  c.getContext("2d").drawImage(image, 0, 0, 240, 120);
-  button.onclick = () => {
-    setSource(image);
-    autoTone();
-    show();
-  };
-}
 // A data URL keeps the bundled sample canvas-readable even on file:// pages.
 const waveImage = new Image();
-$("#sample").disabled = true;
 waveImage.onload = () => {
   const image = loadCanvasFrom(waveImage, waveImage.naturalWidth, waveImage.naturalHeight);
-  prepareSample($("#sample"), image);
-  $("#sample").disabled = false;
   const photo = $("#demoPhoto"), pixel = $("#demoPixel");
   photo.width = image.width;
   photo.height = image.height;

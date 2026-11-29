@@ -672,6 +672,16 @@ body.shown .side {
 }
 
 @media (min-width: 900px) {
+  body:not(.has-photo) .workspace {
+    padding: 32px;
+  }
+  .welcome {
+    width: min(90%, calc((72vh - 82px) * 300 / 211 + 42px));
+  }
+  .demo {
+    height: auto;
+    aspect-ratio: 300 / 211;
+  }
   main {
     flex-direction: row;
     justify-content: center;
