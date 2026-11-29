@@ -1,8 +1,10 @@
 # Pixel Maker
 
-![Pixel Maker with The Great Wave loaded](examples/app.png)
+![The Great Wave stepping from coarse to fine pixels](examples/banner.gif)
 
 Turn photos into pixel art in your browser, on your Mac, or from Python.
+
+![Pixel Maker with The Great Wave loaded](examples/app.png)
 
 ## Try it live
 
