@@ -169,16 +169,66 @@ body.shown .side{opacity:1;transform:none}
   .drop .big{font-size:34px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Option C: a full studio, with the photograph as the working surface. */
+header{justify-content:flex-start;gap:24px;padding:12px 24px;border-bottom:1px solid var(--line);min-height:72px}
+h1 canvas{height:20px!important;width:auto!important}
+.header-actions{display:flex;gap:8px;align-items:center}
+.ghost{height:44px;border-radius:10px;color:var(--text)}
+body.has-photo main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:0;padding:0;align-items:stretch;position:relative;overflow:hidden}
+.workspace{min-width:0;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;padding:32px 32px 84px;overflow:hidden}
+body:not(.has-photo) .workspace{height:100%}
+body.has-photo .stage{margin:0;border-radius:4px;box-shadow:0 0 0 1px var(--line);flex:none}
+.image-plane{position:absolute;inset:0;transform-origin:center;will-change:transform}
+#origClip{position:absolute;inset:0;clip-path:inset(0);pointer-events:none;z-index:2}
+#origClip #orig{opacity:1}
+#origClip{display:none}.stage.compare #origClip{display:block}
+ .original-pill{display:none;position:absolute;bottom:12px;left:50%;transform:translateX(-50%);z-index:4;height:44px;padding:0 18px;border:1px solid var(--line);border-radius:999px;background:rgba(10,13,12,.65);backdrop-filter:blur(12px);color:var(--text);font-size:12px;touch-action:none}
+body.has-photo .original-pill{display:block}.stage.compare .original-pill{border-color:var(--accent);color:var(--accent)}
+.zoom-bar{display:none;position:absolute;bottom:24px;left:50%;transform:translateX(-50%);align-items:center;padding:4px;border:1px solid var(--line);border-radius:14px;background:rgba(233,242,237,.05);gap:4px}
+body.has-photo .zoom-bar{display:flex}.zoom-bar button{height:44px;min-width:48px;border:0;border-radius:9px;background:transparent;color:var(--dim)}
+.zoom-bar button[aria-pressed="true"]{color:var(--accent);background:var(--glass2)}
+body.has-photo .side{width:auto;height:100%;min-height:0;padding:24px 20px max(20px,env(safe-area-inset-bottom));border-left:1px solid var(--line);gap:20px;background:rgba(233,242,237,.025);opacity:1;transform:none!important}
+.card{border:0;background:transparent;padding:0;gap:20px;overflow-y:auto;min-height:0;flex:1}
+.tweaks{border:0;padding:0;gap:18px}.lab{font-size:12px;letter-spacing:0;text-transform:none}.main-lab{font-size:14px}
+.chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;overflow:visible;margin:0;padding:0;mask-image:none;-webkit-mask-image:none}
+.chip{width:auto;min-width:0;padding:5px;gap:5px;border-radius:9px}.chip small{font-size:10px;line-height:18px}
+.chip canvas{display:block;width:100%;height:54px;object-fit:cover;image-rendering:pixelated;border-radius:4px;background:var(--glass)}
+.chip .sw{height:3px}.palette-group{display:flex;flex-direction:column;gap:12px}
+.toggles{gap:24px}.actions{display:flex;flex-direction:column;gap:10px;flex:none;margin-top:auto;padding-top:16px;border-top:1px solid var(--line)}
+.export-options{display:flex;align-items:center;gap:8px}.export-options .lab{flex:1;font-size:11px;flex-direction:column;align-items:flex-start;gap:2px}.export-options .lab b{font-size:11px}
+.row2#sizes{display:flex;gap:4px}#sizes button{height:44px;width:44px;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--glass);font-size:12px;color:var(--dim)}
+#sizes button[aria-pressed="true"]{border-color:var(--accent);color:var(--text)}
+.downloads{display:flex;gap:8px}.downloads .btn{height:52px;border-radius:12px;font-size:13px;padding:0 12px}.downloads #dlSvg{font-weight:500;font-size:12px}
+#grabber{display:none}.pill{display:none!important}
+@media(min-width:900px) and (max-height:900px){
+ body.has-photo .side{padding:16px;gap:12px}.card{gap:12px}.tweaks{gap:12px}.chip canvas{height:32px}.chip .sw{display:none}.chips{gap:6px}.chip{padding:4px;gap:3px}.palette-group{gap:8px}.actions{padding-top:10px;gap:8px}
+}
+@media(max-width:899px){
+ header{padding:8px 12px;gap:12px;min-height:64px;justify-content:space-between}h1 canvas{height:13px!important}.header-actions{gap:4px}.ghost{font-size:11px;padding:0 9px}
+ body.has-photo main{display:block}.workspace{height:calc(100% - 244px);width:100%;padding:0 0 62px;align-items:center}
+ body.has-photo .stage{border-radius:0;box-shadow:none}.zoom-bar{bottom:8px}
+ body.has-photo .side{position:absolute;inset:auto 0 0;width:100%;height:calc(100% - 36px);padding:0 16px max(24px,env(safe-area-inset-bottom));border-left:0;border-top:1px solid var(--line);border-radius:24px 24px 0 0;background:rgba(16,23,19,.86);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);gap:12px;transform:translateY(var(--sheet-y,0px))!important;z-index:6}
+ #grabber{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;height:44px;flex:none;border:0;background:transparent;color:var(--dim);font-size:11px;touch-action:none}
+ #grabber:before{content:"";width:32px;height:4px;border-radius:8px;background:var(--dim)}
+ .card{flex:1;gap:16px}.tweaks{gap:14px}.chip canvas{height:56px}.chips{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.chip small{font-size:9px}.chip{padding:3px}
+ .side:not(.expanded) .card{flex:none;height:86px;overflow:hidden}.side:not(.expanded) .sliders,.side:not(.expanded) .col-control,.side:not(.expanded) .toggles,.side:not(.expanded) .palette-label{display:none}
+ .side:not(.expanded) .chips{display:flex;overflow-x:auto;padding-bottom:4px}.side:not(.expanded) .chip{width:64px;flex:none}.side:not(.expanded) .chip canvas{height:44px}
+ .actions{margin-top:0;padding-top:10px;gap:8px}.side:not(.expanded) .export-options{display:none}
+ .side:not(.expanded) .downloads .btn{height:48px}.downloads .btn.primary{box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}.side.expanded .card{padding-bottom:8px}
+}
+
 </style>
 </head>
 <body>
 <header>
   <h1 aria-label="Pixel Maker"><canvas id="title" width="10" height="5"></canvas></h1>
-  <button class="ghost" id="change" type="button">New photo</button>
+  <div class="header-actions"><button class="ghost" id="change" type="button">New photo</button></div>
 </header>
 
 <main id="main">
-  <section class="stage" id="stage" aria-label="Preview">
+  <div class="workspace" id="workspace">
+  <section class="stage" id="stage" aria-label="Preview. Arrow keys pan; plus and minus zoom; zero resets." tabindex="0">
     <div class="welcome">
       <h2>Your photos, pixel by pixel.</h2>
       <button class="drop" id="drop" type="button" aria-label="Choose a photo">
@@ -193,14 +243,18 @@ body.shown .side{opacity:1;transform:none}
         <button class="sample" type="button" data-sample="2"><canvas aria-hidden="true"></canvas>Try mountains</button>
       </div>
     </div>
-    <canvas id="out"></canvas><canvas id="previous" aria-hidden="true"></canvas>
-    <canvas id="orig"></canvas>
+    <div class="image-plane" id="pixelPlane"><canvas id="out"></canvas><canvas id="previous" aria-hidden="true"></canvas></div>
+    <div id="origClip"><div class="image-plane" id="photoPlane"><canvas id="orig"></canvas></div></div>
+    <button class="original-pill" id="originalBtn" type="button" aria-label="Hold to show original photo">Original</button>
     <div class="pill" id="pill" aria-hidden="true">Hold the picture to compare</div>
   </section>
 
+  <div class="zoom-bar" role="group" aria-label="Image zoom"><button type="button" data-zoom="1" aria-pressed="true">1x</button><button type="button" data-zoom="2" aria-pressed="false">2x</button><button type="button" data-zoom="4" aria-pressed="false">4x</button></div>
+  </div>
   <section class="side" id="side" aria-label="Controls">
-    <div class="card">
-      <div>
+    <button id="grabber" type="button" aria-expanded="false" aria-controls="editorControls">Edit photo</button>
+    <div class="card" id="editorControls">
+      <div class="sliders">
         <div class="lab main-lab"><span>Pixel size</span><b id="cellsV"></b></div>
         <div class="sl" id="slSize">
           <div class="bubble" id="bubSize"></div>
@@ -210,7 +264,7 @@ body.shown .side{opacity:1;transform:none}
         <div class="ends"><span>Chunky</span><span>Fine</span></div>
       </div>
       <div class="tweaks">
-        <div class="slim" id="colRow">
+        <div class="slim col-control" id="colRow">
           <div class="lab"><span>Colours</span><b id="colorsV"></b></div>
           <div class="sl" id="slCol">
             <div class="bubble" id="bubCol"></div>
@@ -218,18 +272,13 @@ body.shown .side{opacity:1;transform:none}
             <div class="ticks" id="tkCol"></div>
           </div>
         </div>
-        <div class="row2 toggles"><label><input id="clean" type="checkbox" checked> Clean</label><label><input id="dither" type="checkbox"> Dither</label></div>
-        <div class="chips" id="palChips" role="group" aria-label="Palette"></div>
+        <div class="palette-group"><div class="lab palette-label">Palettes</div><div class="chips" id="palChips" role="group" aria-label="Palette"></div></div>
+        <div class="row2 toggles"><label><input id="clean" type="checkbox" checked> Clean</label><label><input id="dither" type="checkbox"> Retro texture</label></div>
       </div>
     </div>
     <div class="actions">
-      <button class="btn primary" id="dlPng" type="button" disabled>Download PNG</button>
-      <button class="btn more" id="moreBtn" type="button" aria-expanded="false" aria-controls="menu">More</button>
-      <div class="menu" id="menu" role="menu" aria-label="More export options">
-        <div class="lab"><span>PNG size</span><b id="pngPx"></b></div>
-        <div class="row2" id="sizes"><button type="button" data-v="512" aria-pressed="false">S</button><button type="button" data-v="1024" aria-pressed="true">M</button><button type="button" data-v="2048" aria-pressed="false">L</button></div>
-        <button class="btn" id="dlSvg" type="button">Download SVG</button>
-      </div>
+      <div class="export-options"><div class="lab"><span>PNG size</span><b id="pngPx"></b></div><div class="row2" id="sizes"><button type="button" data-v="512" aria-label="Small PNG" aria-pressed="false">S</button><button type="button" data-v="1024" aria-label="Medium PNG" aria-pressed="true">M</button><button type="button" data-v="2048" aria-label="Large PNG" aria-pressed="false">L</button></div></div>
+      <div class="downloads"><button class="btn primary" id="dlPng" type="button" disabled>Download PNG</button><button class="btn" id="dlSvg" type="button" disabled>SVG</button></div>
     </div>
   </section>
 </main>
@@ -681,7 +730,7 @@ const colSl = premiumSlider({input: "#colors", bubble: "#bubCol", ticks: "#tkCol
 st.cells = cellsOf(+sizeEl.value); $("#cellsV").textContent = gridOf(st.cells); $("#colorsV").textContent = st.colors;
 
 for(const key of ["clean","dither"]) $("#"+key).addEventListener("change",e=>{st[key]=e.target.checked;schedule();});
-/* ---- palette chips (scroll sideways) ---- */
+/* ---- cached photo previews; regenerate only after committed control changes ---- */
 const chipBox = $("#palChips");
 function swatchHTML(name) {
   const cols = PRESETS[name] ? PRESETS[name].filter((_, i, a) => a.length <= 8 || i % 2 === 0)
@@ -695,12 +744,12 @@ function setPalette(k) {
 }
 Object.keys(PAL_NAMES).forEach(k => {
   const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.dataset.v = k; b.setAttribute("aria-pressed", k === "auto");
-  b.innerHTML = `<span class="sw">${swatchHTML(k)}</span><small>${PAL_NAMES[k]}</small>`;
+  b.innerHTML = `<canvas aria-hidden="true"></canvas><span class="sw">${swatchHTML(k)}</span><small>${PAL_NAMES[k]}</small>`;
   b.addEventListener("click", () => {
     setPalette(k);
     spring(b,1,v=>b.style.transform=`scale(${v})`,.94);
     const r = b.getBoundingClientRect(), c = chipBox.getBoundingClientRect();
-    chipBox.scrollTo({left: chipBox.scrollLeft + (r.left + r.width / 2) - (c.left + c.width / 2), behavior: "smooth"});
+    if(!matchMedia("(min-width:900px)").matches && !side.classList.contains("expanded")) chipBox.scrollTo({left: chipBox.scrollLeft + (r.left + r.width / 2) - (c.left + c.width / 2), behavior: "smooth"});
   });
   chipBox.appendChild(b);
 });
@@ -719,9 +768,9 @@ function autoTone() {
 /* ---- layout: the frame is cut to the photo's own shape and only changes when the photo or the window does, never while a slider moves ---- */
 function layout() {
   if (!src) return false;
-  const desk = matchMedia("(min-width:900px)").matches, cs = getComputedStyle(main), gap = parseFloat(cs.columnGap || cs.gap) || 16;
-  const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight), padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
-  const availW = main.clientWidth - padX - (desk ? side.offsetWidth + gap : 0), availH = main.clientHeight - padY - (desk ? 0 : side.offsetHeight + gap);
+  const workspace=$("#workspace"), cs=getComputedStyle(workspace);
+  const availW=workspace.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
+  const availH=workspace.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
   const [, , sw, sh] = cropBox(st.square), asp = sw / sh;
   let fw = Math.min(availW, availH * asp), fh = fw / asp;
   fw = Math.max(96, Math.floor(fw)); fh = Math.max(96, Math.floor(fh));
@@ -791,9 +840,10 @@ function applyRender(r,mine){
     spring(previous,0,v=>previous.style.opacity=v,1);
   }
   res=r;paint(r);appliedToken=mine;
+  if(!ready) refreshPreviews();
   $("#cellsV").textContent=r.W+" x "+r.H;updateSizeLabel();
-  if(!ready){ready=true;$("#dlPng").disabled=false;body.classList.add("shown");out.classList.add("in");
-    spring(side,1,v=>{side.style.opacity=v;side.style.transform=`translateY(${24*(1-v)}px)`;},0);
+  if(!ready){ready=true;$("#dlPng").disabled=false;$("#dlSvg").disabled=false;body.classList.add("shown");out.classList.add("in");
+
     spring(stage,1,v=>{stage.style.opacity=v;stage.style.transform=`scale(${.975+.025*v})`;},0);
     setTimeout(()=>$("#pill").classList.add("gone"),3800);
   }else out.classList.add("in");
@@ -827,7 +877,7 @@ async function loadFile(f) {
   const w = bmp.width || bmp.naturalWidth, h = bmp.height || bmp.naturalHeight;
   setSource(loadCanvasFrom(bmp, w, h)); autoTone(); show();
 }
-function show() { ready=false;$("#dlPng").disabled=true;out.classList.remove("in"); frame.w = 0; body.classList.add("has-photo"); schedule(); }
+function show() { resetView(); previewKey=""; ready=false;$("#dlSvg").disabled=true;$("#dlPng").disabled=true;out.classList.remove("in"); frame.w = 0; body.classList.add("has-photo"); syncSheet(); schedule(); }
 const fileIn = $("#file");
 const pick = () => fileIn.click();
 $("#drop").addEventListener("click", e => { if (e.target.closest(".sample")) return; pick(); });
@@ -867,16 +917,72 @@ document.querySelectorAll("[data-sample]").forEach(button=>{
   src=null;cache={key:"",grid:null};
 }
 
-/* hold the picture to compare */
-const cmp = v => () => { if(body.classList.contains("shown")){
-  stage.classList.toggle("compare",v);
-  spring(origC,v?1:0,n=>origC.style.opacity=n,v?0:1);
-} };
-stage.addEventListener("pointerdown", e => { if (e.button === 0 || e.pointerType !== "mouse") cmp(true)(); });
-["pointerup", "pointercancel"].forEach(e => window.addEventListener(e, cmp(false)));
-stage.addEventListener("contextmenu", e => e.preventDefault());
-window.addEventListener("keydown", e => { if (e.code === "Space" && !e.repeat && !/^(INPUT|BUTTON)$/.test(document.activeElement.tagName)) { e.preventDefault(); cmp(true)(); } });
-window.addEventListener("keyup", e => { if (e.code === "Space") cmp(false)(); });
+/* Image tools: one transform for both layers; clipping stays in screen space. */
+let zoom=1, panX=0, panY=0, compare=false;
+const pointers=new Map();let pinch=null;
+function view(){
+  panX=Math.max(-frame.w*(zoom-1)/2,Math.min(frame.w*(zoom-1)/2,panX));
+  panY=Math.max(-frame.h*(zoom-1)/2,Math.min(frame.h*(zoom-1)/2,panY));
+  for(const id of ["pixelPlane","photoPlane"]) $("#"+id).style.transform=`translate(${panX}px,${panY}px) scale(${zoom})`;
+  document.querySelectorAll("[data-zoom]").forEach(b=>b.setAttribute("aria-pressed",Math.abs(+b.dataset.zoom-zoom)<.02));
+}
+function setZoom(z,x=0,y=0){const next=Math.max(1,Math.min(8,z)), ratio=next/zoom;panX=x-(x-panX)*ratio;panY=y-(y-panY)*ratio;zoom=next;view();}
+function resetView(){zoom=1;panX=panY=0;pointers.clear();pinch=null;view();setCompare(false);}
+function setCompare(v){compare=v;stage.classList.toggle("compare",v);}
+const originalBtn=$("#originalBtn");
+originalBtn.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();setCompare(true);}});
+originalBtn.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();setCompare(false);}});
+originalBtn.addEventListener('blur',()=>setCompare(false));
+document.querySelectorAll("[data-zoom]").forEach(b=>b.onclick=()=>setZoom(+b.dataset.zoom));
+stage.addEventListener("wheel",e=>{if(!ready)return;e.preventDefault();const r=stage.getBoundingClientRect();setZoom(zoom*Math.exp(-e.deltaY*.002),e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2);},{passive:false});
+stage.addEventListener("pointerdown",e=>{if(!ready||e.button>0)return;setCompare(true);stage.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});pinch=null;});
+stage.addEventListener("pointermove",e=>{
+  if(!pointers.has(e.pointerId))return;const old=pointers.get(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pointers.size===2){const [a,b]=[...pointers.values()],d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+    if(pinch){const r=stage.getBoundingClientRect();setZoom(zoom*d/pinch.d,mx-r.left-r.width/2,my-r.top-r.height/2);panX+=mx-pinch.x;panY+=my-pinch.y;view();}pinch={d,x:mx,y:my};
+  }else{panX+=e.clientX-old.x;panY+=e.clientY-old.y;view();}
+});
+for(const e of ["pointerup","pointercancel","lostpointercapture"])stage.addEventListener(e,v=>{pointers.delete(v.pointerId);pinch=null;if(!pointers.size)setCompare(false);});
+stage.addEventListener("contextmenu",e=>e.preventDefault());
+stage.addEventListener('keydown',e=>{
+  if(!ready||e.target!==stage)return;
+  const arrows={ArrowLeft:[32,0],ArrowRight:[-32,0],ArrowUp:[0,32],ArrowDown:[0,-32]};
+  if(arrows[e.key]){e.preventDefault();panX+=arrows[e.key][0];panY+=arrows[e.key][1];view();}
+  else if(['+','=','-','0'].includes(e.key)){e.preventDefault();setZoom(e.key==='0'?1:zoom*(e.key==='-'?.8:1.25));}
+});
+let spaceCompare=null;
+window.addEventListener("keydown",e=>{if(e.code==='Space'&&!e.repeat&&!/^(INPUT|BUTTON)$/.test(document.activeElement.tagName)&&ready){e.preventDefault();spaceCompare=compare;setCompare(true);}});
+window.addEventListener("keyup",e=>{if(e.code==='Space'&&spaceCompare!==null){setCompare(spaceCompare);spaceCompare=null;}});
+window.addEventListener("blur",()=>{pointers.clear();pinch=null;setCompare(false);if(spaceCompare!==null){setCompare(spaceCompare);spaceCompare=null;}});
+
+/* The sheet follows the finger, then settles with the existing interruptible spring. */
+let sheetY=0,sheetOpen=false,sheetDrag=null,suppressSheetClick=false;
+const grabber=$("#grabber");
+function sheetMax(){return Math.max(0,side.clientHeight-244);}
+function applySheet(y){sheetY=y;side.style.setProperty('--sheet-y',y+'px');}
+function settleSheet(open,velocity=0){sheetOpen=open;side.classList.toggle('expanded',true);grabber.setAttribute('aria-expanded',open);grabber.textContent=open?'Back to photo':'Edit photo';
+  spring('sheet',open?0:sheetMax(),y=>{applySheet(y);if(!sheetOpen&&Math.abs(y-sheetMax())<.1)side.classList.remove('expanded');},sheetY);
+  if(springs.has('sheet'))springs.get('sheet').v=velocity;
+}
+function syncSheet(){springs.delete('sheet');side.classList.toggle('expanded',sheetOpen);applySheet(sheetOpen?0:sheetMax());}
+grabber.onclick=e=>{if(e.detail>0&&suppressSheetClick){suppressSheetClick=false;return;}suppressSheetClick=false;settleSheet(!sheetOpen);};
+grabber.onpointerdown=e=>{springs.delete('sheet');sheetDrag={id:e.pointerId,y:e.clientY,start:sheetY,last:e.clientY,t:performance.now(),v:0,moved:false};side.classList.add('expanded');grabber.setPointerCapture(e.pointerId);};
+grabber.onpointermove=e=>{if(!sheetDrag||sheetDrag.id!==e.pointerId)return;const d=sheetDrag,now=performance.now();d.v=(e.clientY-d.last)/Math.max(1,now-d.t);d.last=e.clientY;d.t=now;d.moved ||= Math.abs(e.clientY-d.y)>4;const y=d.start+e.clientY-d.y,max=sheetMax();applySheet(y<0?y*.15:y>max?max+(y-max)*.15:y);};
+grabber.onpointerup=e=>{if(!sheetDrag||sheetDrag.id!==e.pointerId)return;suppressSheetClick=sheetDrag.moved;if(sheetDrag.moved)settleSheet(sheetY+sheetDrag.v*140<sheetMax()/2,sheetDrag.v*1000);else settleSheet(sheetOpen);sheetDrag=null;};
+grabber.onpointercancel=()=>{settleSheet(sheetOpen);sheetDrag=null;};
+window.addEventListener('resize',()=>{syncSheet();view();});
+side.addEventListener('focusin',e=>{if(!sheetOpen&&e.target.closest('.sliders,.col-control,.toggles,.export-options'))settleSheet(true);});
+
+let previewKey="", previewTimer=0;
+function refreshPreviews(){
+  if(!src)return;
+  const key=JSON.stringify([st.cells,st.colors,st.clean,st.dither]);if(key===previewKey)return;
+  previewKey=key;
+  const base=pixelate({...st,cells:Math.min(st.cells,48),palette:'auto'});if(!base)return;
+  chipBox.querySelectorAll('.chip').forEach(b=>{const c=b.querySelector('canvas');c.width=base.W;c.height=base.H;c.getContext('2d').putImageData(toImageData({...base,pal:mapPalette(base.pal,b.dataset.v)},1),0,0);});
+}
+function queuePreviews(){clearTimeout(previewTimer);previewTimer=setTimeout(refreshPreviews,80);}
+for(const id of ['size','colors','clean','dither'])$('#'+id).addEventListener('change',queuePreviews);
 
 /* export. Inside the Mac app the native save panel takes over (window.webkit bridge); in a browser it is a normal download. */
 function save(blob, name) {
@@ -890,12 +996,7 @@ function downloadPng() {
   c.toBlob(b => save(b, "pixel-art-" + res.W + "x" + res.H + ".png"), "image/png");
 }
 $("#dlPng").onclick = downloadPng;
-$("#dlSvg").onclick = () => { if (!res) return; closeMenu(); save(new Blob([toSvg(res, 12)], {type: "image/svg+xml"}), "pixel-art-" + res.W + "x" + res.H + ".svg"); };
-const menu = $("#menu"), moreBtn = $("#moreBtn");
-function closeMenu() { menu.classList.remove("open"); moreBtn.setAttribute("aria-expanded", "false"); }
-moreBtn.addEventListener("click", e => { e.stopPropagation(); const o = menu.classList.toggle("open"); moreBtn.setAttribute("aria-expanded", o); });
-document.addEventListener("click", e => { if (!e.target.closest("#menu")) closeMenu(); });
-document.addEventListener("keydown", e => { if (e.key === "Escape") closeMenu(); });
+$("#dlSvg").onclick = () => { if (!res) return; save(new Blob([toSvg(res, 12)], {type: "image/svg+xml"}), "pixel-art-" + res.W + "x" + res.H + ".svg"); };
 window.pmPick = pick; window.pmSave = downloadPng;           // hooks for the Mac app menu
 window.pmOpenB64 = (b64, mime) => fetch("data:" + mime + ";base64," + b64).then(r => r.blob()).then(loadFile);   // Mac app: a file opened natively
 
