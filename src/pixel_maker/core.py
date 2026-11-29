@@ -3,8 +3,8 @@
 Pipeline
   1. exact fractional area-average of the source into an S x S sub-sample per cell (OKLab, alpha-weighted)
   2. cell colour = mean of its sub-samples, or (edge-aware) the majority colour when the cell straddles an edge
-  3. palette: k-means in OKLab (auto), a grey/tinted ramp (mono), or a fixed preset / custom list
-  4. every cell is assigned ONE palette entry (optionally via a Bayer threshold). Nothing is blended afterwards.
+  3. source k-means in OKLab, optionally Bayer-dithered, then single-cell cleanup
+  4. lightness-ranked recolouring preserves the same band map for auto, mono and preset/custom ramps.
 Output is an index grid + palette. PNG / SVG writers only repeat cells, they never filter.
 """
 from dataclasses import dataclass
@@ -14,6 +14,7 @@ from PIL import Image, ImageOps
 
 from .palettes import PRESETS, hex_to_rgb
 
+MAX_SRC = 1600  # long-side limit before a source is pre-reduced (same as web/index.html)
 SUB = 4  # sub-samples per cell side (used for the edge-aware pass)
 
 BAYER4 = (np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]], dtype=np.float32) + 0.5) / 16.0
@@ -78,38 +79,89 @@ def _resample(plane, wy, wx):
 
 # ---------------------------------------------------------------- k-means in OKLab
 def kmeans(points, k, iters=40, seed=0, weights=None):
-    rng = np.random.default_rng(seed)
+    # Same seeded initialisation, sample cap and stopping rule as the browser.
+    state = 7 + seed
+    def rnd():
+        nonlocal state
+        state = (state + 0x6D2B79F5) & 0xffffffff
+        t = ((state ^ (state >> 15)) * (1 | state)) & 0xffffffff
+        t ^= (t + (((t ^ (t >> 7)) * (61 | t)) & 0xffffffff)) & 0xffffffff
+        return ((t ^ (t >> 14)) & 0xffffffff) / 4294967296
     n = len(points)
     if weights is None:
         weights = np.ones(n)
-    uniq = np.unique(np.round(points, 4), axis=0)
-    if len(uniq) <= k:
-        return uniq
-    # k-means++ init
-    centers = [points[rng.choice(n, p=weights / weights.sum())]]
-    d2 = ((points - centers[0]) ** 2).sum(1)
-    for _ in range(1, k):
-        p = d2 * weights
-        if p.sum() <= 0:
+    def pick(w):
+        cum = np.cumsum(w)
+        return min(n - 1, np.searchsorted(cum, rnd() * cum[-1]))
+    c = []
+    d2 = np.full(n, np.inf)
+    selected = pick(weights)
+    for q in range(min(k, n)):
+        c.append(points[selected].copy())
+        d2 = np.minimum(d2, ((points - c[-1]) ** 2).sum(1))
+        if (d2 * weights).sum() <= 0:
             break
-        centers.append(points[rng.choice(n, p=p / p.sum())])
-        d2 = np.minimum(d2, ((points - centers[-1]) ** 2).sum(1))
-    c = np.array(centers)
-    for _ in range(iters):
-        d = ((points[:, None, :] - c[None, :, :]) ** 2).sum(2)
-        a = d.argmin(1)
+        selected = pick(d2 * weights)
+    c = np.array(c)
+    for _ in range(30):
+        a = ((points[:, None] - c[None]) ** 2).sum(2).argmin(1)
         nc = c.copy()
-        for i in range(len(c)):
-            m = a == i
+        for q in range(len(c)):
+            m = a == q
             if m.any():
-                nc[i] = (points[m] * weights[m, None]).sum(0) / weights[m].sum()
-            else:  # empty cluster: steal the worst-fitted point
-                nc[i] = points[d.min(1).argmax()]
-        if np.allclose(nc, c, atol=1e-5):
-            c = nc
-            break
+                nc[q] = (points[m] * weights[m,None]).sum(0) / weights[m].sum()
+        moved = np.abs(nc-c).sum()
         c = nc
+        if moved < 1e-5:
+            break
     return c
+
+
+def clean_bands(idx):
+    """Remove single-cell specks surrounded by a strict majority; preserve alpha and connected details."""
+    out = idx.copy()
+    h, w = out.shape
+    for y in range(h):
+        for x in range(w):
+            v = out[y,x]
+            if v < 0:
+                continue
+            neighbours = [out[yy,xx] for yy in range(max(0,y-1),min(h,y+2))
+                          for xx in range(max(0,x-1),min(w,x+2)) if (yy,xx)!=(y,x)]
+            if not neighbours or v in neighbours or -1 in neighbours:
+                continue
+            vals, counts = np.unique(neighbours, return_counts=True)
+            best = counts.argmax()
+            if counts[best] > len(neighbours)/2:
+                out[y,x] = vals[best]
+    return out
+
+
+def map_palette(source, spec, tint=None):
+    """Recolour ranked source tones without changing their spatial assignments.
+
+    Presets are colour ramps: counts above their native size interpolate in OKLab.
+    """
+    k = len(source)
+    if spec == 'auto':
+        return source
+    if spec == 'mono':
+        lab = rgb8_to_oklab(source)
+        lab[:,1:] = 0
+        if tint:
+            t = rgb8_to_oklab(hex_to_rgb(tint))
+            lab[:,1:] = t[1:] * np.clip(lab[:,0,None]/max(t[0],1e-3),.25,1.5)
+        return oklab_to_rgb8(lab)
+    rgb = _fixed(spec)
+    lab = rgb8_to_oklab(rgb)
+    order = np.argsort(lab[:,0], kind='stable')
+    rgb, lab = rgb[order], lab[order]
+    result = []
+    for i in range(k):
+        pos = (len(lab)-1) * (i/(k-1) if k>1 else .5)
+        lo, hi = int(np.floor(pos)), int(np.ceil(pos))
+        result.append(rgb[lo] if lo==hi else oklab_to_rgb8(lab[lo]*(hi-pos)+lab[hi]*(pos-lo)))
+    return np.array(result,dtype=np.uint8)
 
 
 # ---------------------------------------------------------------- palette builders
@@ -172,7 +224,7 @@ def parse_cells(cells, src_w, src_h):
         w, h = s.split("x")
         return int(w), int(h)
     w = int(s)
-    return w, max(1, int(round(w * src_h / src_w)))
+    return w, max(1, int(w * src_h / src_w + 0.5))   # round half up, like the web page (Python's round() goes to even)
 
 
 def _crop_ratio(im, ratio):
@@ -191,11 +243,12 @@ def _cell_colours(im, W, H, edges):
     """Return (lab (H,W,3), alpha (H,W)) using exact area-average, plus edge-aware majority snapping."""
     im = ImageOps.exif_transpose(im).convert("RGBA")
     S = SUB
-    # cheap sRGB pre-reduction only when the source is far bigger than needed (premultiplied so alpha cannot bleed)
-    cap_w, cap_h = W * S * 3, H * S * 3
+    # Exact area-average whenever affordable. Only a source larger than MAX_SRC on its long side is pre-reduced
+    # (BOX, premultiplied so alpha cannot bleed). The web page does the same at the same limit.
     pre = im.convert("RGBa")
-    if pre.width > cap_w or pre.height > cap_h:
-        pre = pre.resize((min(pre.width, cap_w), min(pre.height, cap_h)), Image.BOX)
+    if max(pre.size) > MAX_SRC:
+        k = MAX_SRC / float(max(pre.size))
+        pre = pre.resize((max(1, round(pre.width * k)), max(1, round(pre.height * k))), Image.BOX)
     arr = np.asarray(pre).astype(np.float64)
     a = arr[..., 3:4] / 255.0
     prem = arr[..., :3] / 255.0                       # premultiplied sRGB
@@ -267,7 +320,7 @@ def _nearest(lab_pts, pal_lab):
 
 
 def pixelate(image, cells=64, colors=16, palette="auto", dither="none", edges=0.6,
-             contrast=1.0, saturation=1.0, vivid=1.0, levels=False, gamma=1.0, tint=None, bg=None, bg_tol=0.09, crop=None, seed=0):
+             contrast=1.0, saturation=1.0, vivid=1.0, levels=False, gamma=1.0, tint=None, bg=None, bg_tol=0.09, crop=None, seed=0, clean=True):
     """Convert a PIL image to pixel art. Returns Result."""
     im = ImageOps.exif_transpose(image)
     if crop:
@@ -293,18 +346,17 @@ def pixelate(image, cells=64, colors=16, palette="auto", dither="none", edges=0.
     if saturation != 1.0:
         lab[..., 1:] *= saturation
 
+    if int(colors) < 2 or int(colors) > 256:
+        raise ValueError("colors must be between 2 and 256")
     pts = lab[opaque]
-    if palette == "auto":
-        # chroma-weighted so small saturated accents (a gold boat, an eye) are not averaged into the greys
-        chroma = np.sqrt((pts[:, 1:] ** 2).sum(1))
-        pal_lab = kmeans(pts, int(colors), seed=seed, weights=1.0 + vivid * chroma / 0.08)
-        pal8 = oklab_to_rgb8(pal_lab)
-    elif palette == "mono":
-        pal8 = oklab_to_rgb8(_mono_ramp(pts, int(colors), tint))
-    else:
-        pal8 = _fixed(palette)
-    # dedupe after 8-bit rounding, then judge everything against the colours that will actually be written
-    pal8 = np.unique(pal8, axis=0)
+    step = max(1, int(np.ceil(len(pts)/6000)))
+    sample = pts[::step]
+    chroma = np.sqrt((sample[:,1:]**2).sum(1))
+    pal8 = oklab_to_rgb8(kmeans(sample, int(colors), seed=seed, weights=1 + vivid*chroma/.08))
+    # Preserve first occurrence and stable lightness order, identically to JavaScript.
+    _, first = np.unique(pal8,axis=0,return_index=True)
+    pal8 = pal8[np.sort(first)]
+    pal8 = pal8[np.argsort(rgb8_to_oklab(pal8)[:,0],kind='stable')]
     pal_lab = rgb8_to_oklab(pal8)
 
     if dither == "ordered":
@@ -324,12 +376,14 @@ def pixelate(image, cells=64, colors=16, palette="auto", dither="none", edges=0.
 
     idx = np.full((H, W), -1, dtype=np.int32)
     idx[opaque] = _nearest(pts, pal_lab)
+    if clean:
+        idx = clean_bands(idx)
     # drop unused palette entries so the palette is exactly what the image uses
     used = np.unique(idx[idx >= 0])
     remap = np.full(len(pal8), -1, dtype=np.int32)
     remap[used] = np.arange(len(used))
     idx = np.where(idx >= 0, remap[np.maximum(idx, 0)], -1)
-    return Result(idx=idx, palette=pal8[used])
+    return Result(idx=idx, palette=map_palette(pal8[used], palette, tint))
 
 
 def load(path):

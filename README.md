@@ -1,76 +1,82 @@
-# pixel-maker
+# Pixel Maker
 
-Photo in, pixel art out. Every cell is exactly one solid colour: no bleed, no smear, no half-mixed pixels at the edges.
+Turn a photo into pixel art in your browser, on your Mac, or from Python.
 
 ![A wave and a cat, before and after](examples/hero.png)
 
-*Hokusai's Great Wave (public domain) and a cat on a Mustang (my photo).*
+## Try it live
 
-## Try it
+The public site is not published yet. Open [web/index.html](web/index.html) locally; photos stay on your device.
 
-**In the browser:** open `web/index.html`. One file, no build, no network calls, works on iPhone Safari. Drop a photo, drag the sliders, download PNG or SVG.
+Choose a photo or sample, adjust **Pixel size** (16 to 320 cells across), choose **Colours**, then a palette. Hold to compare; export PNG or SVG.
 
-**On the command line:**
+**Clean** removes isolated cells surrounded by a strict majority. Disable it to retain tiny details such as stars. **Dither** starts off.
 
+## Mac app
+
+Requires Xcode command line tools and the Python dependencies below:
+
+```sh
+bash app/build.sh
+open dist/PixelMaker.app
 ```
+
+The build creates `dist/PixelMaker-mac.zip` and retains previous bundles and compiler outputs. It is ad-hoc signed, not notarised. If prompted, right-click **PixelMaker.app**, choose **Open**, then confirm **Open**.
+
+Native panels, Cmd-O and Cmd-S are wired in code. Their interaction and the visible window still need an unlocked-Mac check; the current console is locked. The bundled landing page renders in a WebKit snapshot.
+
+## Command line
+
+Requires Python 3.9+, NumPy and Pillow.
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
 pip install .
 pixel-maker photo.jpg -o out.png --cells 64 --colors 16 --svg out.svg
 ```
 
-Needs Python 3.9+, numpy and Pillow. Nothing else.
-
-| Flag | Does |
+| Option | Effect |
 |---|---|
-| `--cells 64` or `64x48` | cells across (or exact grid) |
-| `--colors 16` | palette size |
-| `--palette auto\|mono\|gameboy\|pico8\|cga\|c64\|sweetie16\|#hex,#hex` | palette source |
-| `--dither none\|ordered` | Bayer threshold, still one palette colour per cell |
-| `--edges 0.6` | edge-aware cleanup, 0 turns it off |
-| `--scale 12` | integer upscale for PNG and SVG |
-| `--svg out.svg` | one `<rect>` per run of same-colour cells |
-| `--bg remove` | flood-fill a plain background to transparent |
-| `--crop 1:1`, `--levels`, `--gamma`, `--contrast`, `--saturation`, `--vivid` | grading |
+| `--cells 64` or `64x48` | Cells across, or exact grid |
+| `--colors 16` | Band count for every palette |
+| `--palette auto` | Source colours |
+| `--palette mint` | Preset; all names in `--help` |
+| `--palette '#000000,#ff0000,#ffffff'` | Custom ramp |
+| `--no-clean` | Keep isolated cells |
+| `--dither ordered` | Ordered dithering; default `none` |
+| `--edges 0.6` | Majority colours at edges; 0 disables |
+| `--scale 12` | Integer upscale |
+| `--bg remove` | Border flood fill, not subject segmentation |
+| `--levels --gamma 0.7` | Stretch lightness, lift shadows |
+| `--crop 1:1` | Centre crop |
 
 As a library:
 
 ```python
 from pixel_maker import pixelate, load, to_svg
-res = pixelate(load("photo.jpg"), cells=64, colors=16)
-res.to_image(12).save("out.png")
-open("out.svg", "w").write(to_svg(res, 12))
+
+result = pixelate(load("photo.jpg"), cells=64, colors=16)
+result.to_image(12).save("out.png")
+with open("out.svg", "w") as output:
+    output.write(to_svg(result, 12))
 ```
 
-## Why the colours are right
+## Processing and limits
 
-1. Each cell is the exact area-average of the photo underneath it, computed in OKLab, so mixing happens in a space where distance means what your eye sees.
-2. If a cell straddles an edge, it takes the colour of the side that fills most of it, not a muddy mix of both.
-3. The palette comes from k-means in OKLab (weighted a little toward saturated colours so a gold boat is not averaged into grey).
-4. Each cell is then assigned one palette entry. Nothing is blended after that. PNG upscaling repeats cells, it never resamples.
+OKLab area averaging and edge handling precede source quantisation. Palettes recolour lightness-ranked bands without changing cell assignments. Extra bands interpolate shades: 16-band Game Boy exceeds its four hardware colours. Export repeats solid-colour cells without filtering.
 
-`tests/test_nobleed.py` checks that every output cell is a single palette colour, that the cell count is exact, and that the SVG redraws the PNG cell for cell.
+Browser auto-levels and shadow lift need explicit matching Python settings. Sources above 1600 pixels are reduced; browser/Pillow resampling can differ. Parity tests allow floating-point boundary tolerance; the sunset fixture checks exact band maps across palettes.
 
-## Compared with the usual tools
+## Checks and publishing
 
-Same three images, similar cell counts and colour counts (`examples/`).
+```sh
+pip install -e '.[test]'
+pytest
+```
 
-| | pixel-maker | [pyxelate](https://github.com/sedthh/pyxelate) (MIT) | [pixelit](https://github.com/giventofly/pixelit) (MIT) |
-|---|---|---|---|
-| Downsampling | exact area average, OKLab | Sobel-weighted, Bayesian GMM palette | browser canvas scale, then optional nearest-palette |
-| Cells are single colours | yes, tested | yes | only if you give it a palette; otherwise thousands of blended colours |
-| Wave sky (flat grey-beige gradient) | stays beige-grey | pushed to peach, speckled | smooth blur, not pixel art |
-| Dependencies | numpy, Pillow | scikit-learn, scikit-image, numba | none (JS) |
-| Speed on the wave | 0.3 s | about 3 s | instant |
-
-Honest losses: pyxelate holds on to small saturated details better (the gold boats in the wave) and gives punchier lions. pixel-maker is the more faithful, pyxelate the more eye-catching. Low-contrast paintings like the lions come out soft at 128 cells and 18 colours; add `--saturation 1.15` or more colours if you want them to pop.
-
-![Three photos, before and after](examples/before-after.png)
-
-## Limits
-
-- `--bg remove` only handles a roughly uniform background connected to the image border. It is not a subject segmenter. Use a cut-out with alpha for anything harder; alpha is respected.
-- Dark photos need `--levels` and `--gamma 0.7` or the palette is spent on near-black.
-- Ordered dither looks best with fixed retro palettes.
+Browser checks require Playwright. The manual-only Pages workflow stages `web/index.html`, excluding backups. Configure Pages to use Actions before publishing; this workflow has not been run.
 
 ## Licence
 
-MIT. Palettes are plain hex lists: Game Boy and CGA are the standard hardware sets, PICO-8 is Lexaloffle's, C64 is the Pepto set, Sweetie 16 is by GrafxKid (CC0). The Great Wave and the lions image (Briton Riviere, 1872) are public domain.
+MIT; no new third-party runtime code. Hokusai's Great Wave and Riviere's 1872 lions are public domain; the cat photo is Jett's. [Palette attributions](src/pixel_maker/palettes.py).

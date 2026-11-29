@@ -5,3 +5,5 @@ __pycache__/
 _bak/
 BUILD_LOG.md.lock
 examples/src/cat-mustang-cutout.png
+
+dist/

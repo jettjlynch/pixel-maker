@@ -62,7 +62,7 @@ def test_every_cell_is_one_palette_colour_and_count_is_exact(kw):
 
 
 def test_fixed_palettes_use_only_their_colours():
-    res = pixelate(photo_like(), cells=40, palette="gameboy")
+    res = pixelate(photo_like(), cells=40, colors=4, palette="gameboy")
     allowed = {hex_to_rgb(c) for c in PRESETS["gameboy"]}
     assert {tuple(int(v) for v in c) for c in res.palette} <= allowed
 

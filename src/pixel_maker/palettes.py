@@ -1,6 +1,13 @@
 """Built-in palettes. Hex lists only (colour values are facts, not creative work)."""
 
 PRESETS = {
+    # Our own hand-picked ramps (no third-party source). All ramps run dark to light so photos keep their shape.
+    "mint": ["#07110d", "#0f2a21", "#175040", "#23806a", "#3fb995", "#6df0b8", "#b4f8d8", "#effff7"],
+    "sunset": ["#14082a", "#2e1050", "#5a1a63", "#8c2563", "#c23a5a", "#e8584a", "#f67c3c", "#fba447", "#fdca6a", "#ffe8a3", "#fff6dc"],
+    "vaporwave": ["#0a0526", "#1d1259", "#43237f", "#6d2fa3", "#a53fc4", "#e052c7", "#ff71ce", "#ff9ee0", "#01cdfe", "#7af0ff", "#05ffa1", "#fffb96", "#f6efff"],
+    "sepia": ["#110b07", "#26190f", "#41291a", "#5f3f27", "#80583a", "#a1754f", "#c29a6e", "#dbbb91", "#eed6b0", "#f8ebd2"],
+    "mustang": ["#08080a", "#1c0609", "#3d0b13", "#6e101d", "#a5162b", "#d72638", "#f2514c", "#ff9a8c", "#ffd9d1", "#fff4f1"],
+    "ocean": ["#020d18", "#04223a", "#073c5e", "#0a5b83", "#1080a3", "#20a6b8", "#4cc9c6", "#8de3d8", "#c6f3e8", "#f0fbf6", "#ead9b0"],
     # Nintendo Game Boy (DMG) four greens, the common emulator set
     "gameboy": ["#0f380f", "#306230", "#8bac0f", "#9bbc0f"],
     # PICO-8 fantasy console, 16 colours
