@@ -21,3 +21,4 @@ PLAN.md
 
 # Browser test dependencies
 node_modules/
+.gstack/
