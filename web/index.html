@@ -39,32 +39,22 @@
           tabindex="0"
         >
           <div class="welcome">
-            <h2>Your photos, pixel by pixel.</h2>
             <button
               class="drop"
               id="drop"
+              role="button"
               type="button"
               aria-label="Choose a photo"
             >
               <span class="demo" aria-hidden="true"
                 ><canvas id="demoPhoto"></canvas><canvas id="demoPixel"></canvas
-                ><span class="demo-labels"
-                  ><span>Photo</span><span>Pixel art</span></span
                 ></span
               >
               <span class="big">Drop a photo here</span>
-              <span class="choose">Choose a photo</span>
-              <span class="sub" id="dropSub">Nothing leaves your device.</span>
             </button>
-            <div class="samples" aria-label="Try a sample">
-              <button class="sample" id="sample" type="button" data-sample="0">
-                <canvas aria-hidden="true"></canvas>Try Great Wave
-              </button>
-              <button class="sample" type="button" data-sample="1">
-                <canvas aria-hidden="true"></canvas>Try coastline
-              </button>
-              <button class="sample" type="button" data-sample="2">
-                <canvas aria-hidden="true"></canvas>Try mountains
+            <div class="samples" aria-label="Sample photo">
+              <button class="sample" id="sample" type="button">
+                <canvas aria-hidden="true"></canvas>The Great Wave
               </button>
             </div>
           </div>

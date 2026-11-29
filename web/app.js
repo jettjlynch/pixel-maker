@@ -561,10 +561,7 @@ function show() {
 }
 const fileIn = $("#file");
 const pick = () => fileIn.click();
-$("#drop").addEventListener("click", (e) => {
-  if (e.target.closest(".sample")) return;
-  pick();
-});
+$("#drop").addEventListener("click", pick);
 $("#change").onclick = pick;
 fileIn.onchange = () => {
   loadFile(fileIn.files[0]);
@@ -596,44 +593,6 @@ document.addEventListener("paste", (ev) => {
   if (f) loadFile(f);
 });
 
-function makeSample(kind = 0) {
-  // generated in-page: a small pixel-friendly landscape
-  const c = document.createElement("canvas");
-  c.width = 800;
-  c.height = 600;
-  const x = c.getContext("2d");
-  let g = x.createLinearGradient(0, 0, 0, 380);
-  g.addColorStop(0, ["#1b1f5e", "#195c81", "#243e42"][kind]);
-  g.addColorStop(0.55, ["#c2417a", "#6ec9ca", "#88aca0"][kind]);
-  g.addColorStop(1, ["#ffb15c", "#f1e1ad", "#e6dfb0"][kind]);
-  x.fillStyle = g;
-  x.fillRect(0, 0, 800, 600);
-  x.fillStyle = "#ffe9a8";
-  x.beginPath();
-  x.arc(560, 300, 96, 0, 7);
-  x.fill();
-  const ridge = (col, base, amp, seed) => {
-    x.fillStyle = col;
-    x.beginPath();
-    x.moveTo(0, 600);
-    for (let i = 0; i <= 800; i += 8)
-      x.lineTo(
-        i,
-        base -
-          amp * Math.abs(Math.sin(i / 120 + seed)) -
-          amp * 0.4 * Math.sin(i / 37 + seed * 2),
-      );
-    x.lineTo(800, 600);
-    x.fill();
-  };
-  ridge(["#5b2a63", "#2587a0", "#527e78"][kind], 400, kind === 1 ? 12 : 90, 1);
-  ridge(["#2e1b4d", "#17647f", "#2a5655"][kind], 450, kind === 1 ? 10 : 70, 3);
-  ridge(["#120d2b", "#0b3c59", "#102f34"][kind], 520, kind === 1 ? 8 : 50, 5);
-  x.fillStyle = "#fff";
-  for (let i = 0; i < 40; i++)
-    x.fillRect((i * 193) % 800, (i * 71) % 180, 2, 2);
-  return c;
-}
 function prepareSample(button, image) {
   const c = button.querySelector("canvas");
   c.width = 240;
@@ -645,9 +604,6 @@ function prepareSample(button, image) {
     show();
   };
 }
-document.querySelectorAll('[data-sample]:not([data-sample="0"])').forEach((button) => {
-  prepareSample(button, makeSample(+button.dataset.sample));
-});
 // A data URL keeps the bundled sample canvas-readable even on file:// pages.
 const waveImage = new Image();
 $("#sample").disabled = true;

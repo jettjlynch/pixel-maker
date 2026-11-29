@@ -17,8 +17,15 @@ assert.deepEqual(embedded, source, 'bundled sample is exactly the supplied Great
         await page.goto('file://'+root+'/web/index.html');
         await page.waitForFunction(()=>!document.querySelector('#sample').disabled && document.querySelector('#demoPixel').width>1);
         assert.equal(await page.evaluate(()=>document.body.classList.contains('has-photo')),false,'preserve welcome screen');
-        assert.equal(await page.locator('#sample').innerText(),'Try Great Wave');
+        assert.equal(await page.locator('#sample').innerText(),'The Great Wave');
         assert.equal(await page.getByText('Try sunset',{exact:true}).count(),0);
+        assert.equal(await page.locator('.sample').count(),1);
+        assert.equal((await page.locator('#drop').innerText()).trim(),'Drop a photo here');
+        for (const activate of [() => page.locator('#demoPixel').click(), () => page.locator('#drop').press('Enter'), () => page.locator('#drop').press('Space')]) {
+          const chooser = page.waitForEvent('filechooser');
+          await activate();
+          await chooser;
+        }
         await page.screenshot({path:`${dest}/${engine}-${width}-welcome.png`});
         await page.click('#sample');
         const settle=()=>page.waitForFunction(()=>ready&&!workerBusy&&!pendingRender&&appliedToken===token);
