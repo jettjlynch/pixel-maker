@@ -78,4 +78,13 @@ The browser suite covers controls, gestures, exports and decoded output pixels. 
 
 ## Licence
 
-[MIT](LICENSE). The bundled Hokusai and Riviere paintings are public domain; the cat photo is Jett's.
+[MIT](LICENSE).
+
+## Credits
+
+The example cat photo is by Jett Lynch, licensed under MIT with this repository.
+
+The paintings are public domain. Wikimedia Commons scan references:
+
+- [The Great Wave off Kanagawa, after Hokusai](https://commons.wikimedia.org/wiki/File:The_Great_Wave_off_Kanagawa.jpg): a modern recut copy. The 4,335 × 2,990 scan scales to the bundled 1,800 × 1,241 image; exact scan provenance is not verified.
+- [Daniel in the Lions' Den, Briton Rivière, 1872](https://commons.wikimedia.org/wiki/File:Daniel_in_the_Lions%27_Den,_by_Briton_Rivi%C3%A8re.jpg): the scan and bundled image are both 1,600 × 1,006; exact scan provenance is not verified.

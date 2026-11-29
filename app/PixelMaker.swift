@@ -76,6 +76,24 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKUIDe
     NSLog("PixelMaker web process ended, reloading")
     w.reload()
   }
+  // Resolve symlinks and compare path components, so sibling prefixes and ../ cannot escape.
+  func webView(
+    _ w: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
+    decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+  ) {
+    guard let url = navigationAction.request.url, url.isFileURL,
+      url.host == nil || url.host == "" || url.host == "localhost",
+      let index = Bundle.main.url(forResource: "index", withExtension: "html")
+    else {
+      decisionHandler(.cancel)
+      return
+    }
+    let root = index.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL
+      .pathComponents
+    let target = url.resolvingSymlinksInPath().standardizedFileURL.pathComponents
+    decisionHandler(target.count > root.count && target.starts(with: root) ? .allow : .cancel)
+  }
+
   func webView(_ w: WKWebView, didFinish nav: WKNavigation!) {
     loaded = true
     if let u = pending.first { openPhoto(u) }
@@ -115,7 +133,8 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKUIDe
 
   // Native save panel: the page posts {name, data(base64)}
   func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
-    guard let d = m.body as? [String: Any], let name = d["name"] as? String,
+    guard m.frameInfo.isMainFrame, let d = m.body as? [String: Any],
+      let name = d["name"] as? String,
       let b64 = d["data"] as? String,
       let bytes = Data(base64Encoded: b64)
     else { return }
