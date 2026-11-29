@@ -1,9 +1,9 @@
 """pixel-maker core: photo -> grid of cells, each cell exactly one palette colour.
 
 Pipeline
-  1. exact fractional area-average of the source into an S x S sub-sample per cell (OKLab, alpha-weighted)
-  2. cell colour = mean of its sub-samples, or (edge-aware) the majority colour when the cell straddles an edge
-  3. source k-means in OKLab, optionally Bayer-dithered, then single-cell cleanup
+  1. fractional-overlap weighted source median and trimmed consensus in OKLab
+  2. coherent gradient rows and supported edge-side snapping
+  3. source k-means in OKLab, optional Bayer dither, then directional notch/speck cleanup
   4. lightness-ranked recolouring preserves the same band map for auto, mono and preset/custom ramps.
 Output is an index grid + palette. PNG / SVG writers only repeat cells, they never filter.
 """
@@ -117,23 +117,69 @@ def kmeans(points, k, iters=40, seed=0, weights=None):
     return c
 
 
-def clean_bands(idx):
-    """Remove single-cell specks surrounded by a strict majority; preserve alpha and connected details."""
+def clean_bands(idx, palette=None):
+    """Synchronous 8-neighbour cleanup in cell space, independent of resolution.
+
+    Preserve lines with support along their direction. Remove isolated points
+    and three-sided notches; compare nearby source tones as a group so a
+    smooth band boundary cannot shelter a bright speck.
+    """
     out = idx.copy()
     h, w = out.shape
-    for y in range(h):
-        for x in range(w):
-            v = out[y,x]
-            if v < 0:
-                continue
-            neighbours = [out[yy,xx] for yy in range(max(0,y-1),min(h,y+2))
+    for _ in range(2):
+        before = out.copy()
+        for y in range(h):
+            for x in range(w):
+                v = before[y,x]
+                if v < 0:
+                    continue
+                coords = [(yy,xx) for yy in range(max(0,y-1),min(h,y+2))
                           for xx in range(max(0,x-1),min(w,x+2)) if (yy,xx)!=(y,x)]
-            if not neighbours or v in neighbours or -1 in neighbours:
-                continue
-            vals, counts = np.unique(neighbours, return_counts=True)
-            best = counts.argmax()
-            if counts[best] > len(neighbours)/2:
-                out[y,x] = vals[best]
+                ns = np.array([before[yy,xx] for yy,xx in coords])
+                if not len(ns) or (ns < 0).any():
+                    continue
+                # Opposed neighbours preserve single-cell diagonals and lines.
+                supported = any(0<=y-dy<h and 0<=y+dy<h and 0<=x-dx<w and 0<=x+dx<w
+                                and before[y-dy,x-dx]==v and before[y+dy,x+dx]==v
+                                for dy,dx in [(0,1),(1,0),(1,1),(1,-1)])
+                if supported:
+                    continue
+                same = np.count_nonzero(ns==v)
+                # A short line's endpoint has a neighbour with only one or
+                # two matching neighbours; a bump on a filled shape does not.
+                thin = False
+                if same <= 2:
+                    for yy,xx in coords:
+                        if before[yy,xx]==v:
+                            patch=before[max(0,yy-1):min(h,yy+2),max(0,xx-1):min(w,xx+2)]
+                            if np.count_nonzero(patch==v)<=3:
+                                thin=True
+                if thin:
+                    continue
+                vals,counts=np.unique(ns,return_counts=True)
+                best=vals[counts.argmax()]
+                if same==0:
+                    if counts.max()>=len(ns)/2:
+                        out[y,x]=best
+                    elif palette is not None:
+                        # Pick the medoid of neighbours; require six nearby
+                        # votes and a perceptually separate centre.
+                        labs=palette[ns]
+                        distances=np.linalg.norm(labs[:,None]-labs[None],axis=2)
+                        k=np.argmin(distances.sum(1))
+                        if (distances[k]<.04).sum()>=len(ns)*.75 and np.linalg.norm(palette[v]-labs[k])>.04:
+                            out[y,x]=ns[k]
+                elif same >= 2 and 0 < y < h-1 and 0 < x < w-1 and [before[y-1,x],before[y+1,x],before[y,x-1],before[y,x+1]].count(v)==1:
+                    # One-cell tip at a three-colour junction: continue the
+                    # background opposite the sole attached cardinal side.
+                    for dy,dx in [(-1,0),(1,0),(0,-1),(0,1)]:
+                        if before[y+dy,x+dx]==v:
+                            out[y,x]=before[y-dy,x-dx]
+                            break
+                elif counts.max()>=5:
+                    cardinal=[before[yy,xx] for yy,xx in [(y-1,x),(y+1,x),(y,x-1),(y,x+1)] if 0<=yy<h and 0<=xx<w]
+                    if cardinal.count(best)>=3:
+                        out[y,x]=best
     return out
 
 
@@ -239,10 +285,9 @@ def _crop_ratio(im, ratio):
     return im.crop((0, y0, w, y0 + nh))
 
 
-def _cell_colours(im, W, H, edges):
-    """Return (lab (H,W,3), alpha (H,W)) using exact area-average, plus edge-aware majority snapping."""
+def _cell_colours(im, W, H, edges, clean=True):
+    """Return robust source colours (H,W,3) and fractional opaque coverage (H,W)."""
     im = ImageOps.exif_transpose(im).convert("RGBA")
-    S = SUB
     # Exact area-average whenever affordable. Only a source larger than MAX_SRC on its long side is pre-reduced
     # (BOX, premultiplied so alpha cannot bleed). The web page does the same at the same limit.
     pre = im.convert("RGBa")
@@ -254,20 +299,90 @@ def _cell_colours(im, W, H, edges):
     prem = arr[..., :3] / 255.0                       # premultiplied sRGB
     rgb = np.where(a > 0, prem / np.maximum(a, 1e-9), 0.0).clip(0, 1)
     lab = rgb_to_oklab(rgb)
-    wy, wx = _area_weights(lab.shape[0], H * S), _area_weights(lab.shape[1], W * S)
-    sub_a = _resample(a, wy, wx)[..., 0]                         # (HS,WS)
-    sub_c = _resample(lab * a, wy, wx)                           # alpha-weighted colour sums
-    sub_lab = sub_c / np.maximum(sub_a[..., None], 1e-9)
-    # (H,S,W,S,.) -> (H,W,S*S,.)
-    sl = sub_lab.reshape(H, S, W, S, 3).transpose(0, 2, 1, 3, 4).reshape(H, W, S * S, 3)
-    sw = sub_a.reshape(H, S, W, S).transpose(0, 2, 1, 3).reshape(H, W, S * S)
-    wsum = sw.sum(2)
-    mean = (sl * sw[..., None]).sum(2) / np.maximum(wsum[..., None], 1e-9)
-    alpha = wsum / (S * S)
+    # Work on source pixels, before any area averaging can turn a star or an
+    # antialiased edge into an invented colour. Fractional overlap and alpha
+    # are votes. A weighted median gives a minority less than half the votes.
+    height, width = a.shape[:2]
+    result = np.zeros((H, W, 3))
+    alpha = np.zeros((H, W))
+    for y in range(H):
+        y0, y1 = y * height / H, (y + 1) * height / H
+        ys = np.arange(int(np.floor(y0)), int(np.ceil(y1)))
+        wy = np.minimum(y1, ys + 1) - np.maximum(y0, ys)
+        for x in range(W):
+            x0, x1 = x * width / W, (x + 1) * width / W
+            xs = np.arange(int(np.floor(x0)), int(np.ceil(x1)))
+            wx = np.minimum(x1, xs + 1) - np.maximum(x0, xs)
+            votes = (wy[:, None] * wx * a[ys[:, None], xs, 0]).ravel()
+            pts = lab[ys[:, None], xs].reshape(-1, 3)
+            total = votes.sum()
+            alpha[y, x] = total / ((y1-y0)*(x1-x0))
+            if total <= 1e-9:
+                continue
+            median = np.zeros(3)
+            for c in range(3):
+                order = np.argsort(pts[:, c], kind='stable')
+                k = np.searchsorted(np.cumsum(votes[order]), total * (.5 - 1e-12))
+                median[c] = pts[order[min(k, len(order)-1)], c]
+            # Trim perceptual outliers around the median; average only the
+            # consensus so smooth gradients remain smooth, rather than noisy.
+            keep = ((pts-median)**2).sum(1) <= .02**2
+            weights = votes * keep
+            result[y, x] = ((pts * weights[:, None]).sum(0) / weights.sum()
+                            if weights.sum() > 1e-9 else median)
+    coherent = np.zeros((H,W), dtype=bool)
+    # Canvas gradients contain sub-byte raster noise. A horizontal consensus
+    # must stay one tone across the row, not straddle quantiser thresholds.
+    # Only a majority of nearly identical opaque cells qualifies; contrasting
+    # details are excluded and a horizontal colour ramp is not flattened.
+    for y in range(H):
+        opaque = alpha[y] >= .5
+        if opaque.sum() < max(4, W*.5):
+            continue
+        median = np.median(result[y,opaque], axis=0)
+        near = opaque & (np.linalg.norm(result[y]-median,axis=1) < .008)
+        if near.sum() >= max(4, W*.5):
+            coherent[y] = near
+            if clean:
+                result[y,near] = np.median(result[y,near],axis=0)
     if edges > 0:
-        thr = 0.25 * (1.0 - min(edges, 1.0)) + 0.03
-        mean = _edge_snap(sl, sw, mean, thr)
-    return mean, alpha
+        result = snap_fringes(result, alpha, edges, coherent)
+    return result, alpha
+
+
+def snap_fringes(lab, alpha, edges, coherent=None):
+    """Resolve an antialiased middle tone against two locally supported sides.
+
+    Only sharp transitions qualify. A third colour off the segment (e.g. an
+    eye or coloured thread) is not an antialias fringe and is retained.
+    """
+    out = lab.copy()
+    h, w = alpha.shape
+    threshold = .08 + .08 * (1-min(edges, 1))
+    for y in range(1,h-1):
+        for x in range(1,w-1):
+            if coherent is not None and coherent[y,x]:
+                near = max(np.linalg.norm(lab[y,x]-lab[y-1,x]), np.linalg.norm(lab[y,x]-lab[y+1,x]))
+                far = max(np.linalg.norm(lab[y-1,x]-lab[max(0,y-2),x]), np.linalg.norm(lab[y+1,x]-lab[min(h-1,y+2),x]))
+                if near <= far*3 + .015:
+                    continue
+            if np.min(alpha[y-1:y+2,x-1:x+2]) < .5:
+                continue
+            ns = lab[y-1:y+2,x-1:x+2].reshape(9,3)
+            lo, hi = ns[np.argmin(np.round(ns[:,0], 6))], ns[np.argmax(np.round(ns[:,0], 6))]
+            delta = hi-lo
+            d2 = delta @ delta
+            if d2 < threshold**2:
+                continue
+            v = lab[y,x]
+            t = (v-lo) @ delta / d2
+            if not .015 < t < .985 or np.linalg.norm(v-(lo+t*delta)) > .04:
+                continue
+            # Both sides need support, not just one extreme source pixel.
+            if (np.linalg.norm(ns-lo,axis=1)<.025).sum()<2 or (np.linalg.norm(ns-hi,axis=1)<.025).sum()<2:
+                continue
+            out[y,x] = lo if t <= .5 + 1e-7 else hi
+    return out
 
 
 def _edge_snap(sl, sw, mean, thr):
@@ -326,7 +441,7 @@ def pixelate(image, cells=64, colors=16, palette="auto", dither="none", edges=0.
     if crop:
         im = _crop_ratio(im, crop)
     W, H = parse_cells(cells, *im.size)
-    lab, alpha = _cell_colours(im, W, H, edges)
+    lab, alpha = _cell_colours(im, W, H, edges, clean=clean)
     opaque = alpha >= 0.5
     if bg == "remove":
         opaque &= ~_flood_bg(lab, alpha, bg_tol)
@@ -377,7 +492,7 @@ def pixelate(image, cells=64, colors=16, palette="auto", dither="none", edges=0.
     idx = np.full((H, W), -1, dtype=np.int32)
     idx[opaque] = _nearest(pts, pal_lab)
     if clean:
-        idx = clean_bands(idx)
+        idx = clean_bands(idx, pal_lab)
     # drop unused palette entries so the palette is exactly what the image uses
     used = np.unique(idx[idx >= 0])
     remap = np.full(len(pal8), -1, dtype=np.int32)

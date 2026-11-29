@@ -239,7 +239,7 @@ body.shown .side{opacity:1;transform:none}
 <script>
 "use strict";
 /* Pixel Maker. Same pipeline as the Python package:
-   area-average in OKLab -> edge-aware cells -> source quantisation -> Clean -> ranked palette mapping.
+   weighted source median in OKLab -> trimmed consensus -> edge-side snapping -> source bands -> Clean.
    No network calls, no libraries. This one file is the web page and the Mac app. */
 const $ = s => document.querySelector(s);
 const SUB = 4, MAXSRC = 1600;
@@ -353,56 +353,73 @@ function cropBox(square) {
   return [Math.floor((src.w - s) / 2), Math.floor((src.h - s) / 2), s, s];
 }
 
-/* stage 1: sub-samples per cell (expensive, cached on cells + crop) */
+/* Grid geometry and completed tone maps cached by cell count + crop. */
 function gridFor(cells, square) {
   const key = cells + "|" + square;
   if (cache.key === key) return cache.grid;
   const [x0, y0, sw, sh] = cropBox(square);
-  const W = cells, H = Math.max(1, Math.round(cells * sh / sw)), S = SUB, X = W * S, Y = H * S;
-  const g = {W, H, A: resample(src.al, x0, y0, sw, sh, X, Y), L: resample(src.pl, x0, y0, sw, sh, X, Y),
-             a: resample(src.pa, x0, y0, sw, sh, X, Y), b: resample(src.pb, x0, y0, sw, sh, X, Y)};
+  const W = cells, H = Math.max(1, Math.round(cells * sh / sw));
+  const g = {W,H,x0,y0,sw,sh};
   cache = {key, grid: g};
   return g;
 }
 
-/* stage 2: one colour per cell, optionally the majority colour on edges */
-function cellColours(g, edges) {
-  const {W, H, A, L, a, b} = g, S = SUB, X = W * S, N = S * S;
-  const lab = new Float32Array(W * H * 3), alpha = new Float32Array(W * H);
-  const sl = new Float32Array(N * 3), sw = new Float32Array(N);
-  const thr = .25 * (1 - Math.min(edges, 1)) + .03;
-  for (let cy = 0; cy < H; cy++) for (let cx = 0; cx < W; cx++) {
-    let n = 0, sA = 0, mL = 0, ma = 0, mb = 0, lo = -1, hi = -1, loL = 9, hiL = -9;
-    for (let sy = 0; sy < S; sy++) for (let sx = 0; sx < S; sx++) {
-      const p = (cy * S + sy) * X + cx * S + sx, w = A[p];
-      sw[n] = w; sA += w; mL += L[p]; ma += a[p]; mb += b[p];
-      if (w > 1e-6) { sl[n * 3] = L[p] / w; sl[n * 3 + 1] = a[p] / w; sl[n * 3 + 2] = b[p] / w; } else { sl[n * 3] = sl[n * 3 + 1] = sl[n * 3 + 2] = 0; }
-      if (w > .05) { if (sl[n * 3] < loL) { loL = sl[n * 3]; lo = n; } if (sl[n * 3] > hiL) { hiL = sl[n * 3]; hi = n; } }
-      n++;
+/* Weighted source median, then a trimmed OKLab consensus. Never average
+   source outliers into sub-samples before deciding which side owns a cell. */
+function cellColours(g, edges, clean=true) {
+  const {W,H,x0,y0,sw,sh}=g, lab=new Float64Array(W*H*3), alpha=new Float64Array(W*H);
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++) {
+    const left=x0+x*sw/W,right=x0+(x+1)*sw/W,top=y0+y*sh/H,bottom=y0+(y+1)*sh/H;
+    const pts=[],votes=[];let total=0;
+    for(let yy=Math.floor(top);yy<Math.ceil(bottom);yy++) for(let xx=Math.floor(left);xx<Math.ceil(right);xx++) {
+      const i=yy*src.w+xx,A=src.al[i],vote=(Math.min(bottom,yy+1)-Math.max(top,yy))*(Math.min(right,xx+1)-Math.max(left,xx))*A;
+      pts.push(A>0?[src.pl[i]/A,src.pa[i]/A,src.pb[i]/A]:[0,0,0]);votes.push(vote);total+=vote;
     }
-    const o = (cy * W + cx);
-    alpha[o] = sA / N;
-    let cl = sA > 0 ? mL / sA : 0, ca = sA > 0 ? ma / sA : 0, cb = sA > 0 ? mb / sA : 0;
-    if (edges > 0 && lo >= 0 && hi >= 0 && lo !== hi) {
-      let c0 = [sl[lo * 3], sl[lo * 3 + 1], sl[lo * 3 + 2]], c1 = [sl[hi * 3], sl[hi * 3 + 1], sl[hi * 3 + 2]], s0 = 0, s1 = 0;
-      for (let it = 0; it < 4; it++) {
-        const t0 = [0, 0, 0], t1 = [0, 0, 0]; s0 = 0; s1 = 0;
-        for (let k = 0; k < N; k++) {
-          const dl0 = sl[k * 3] - c0[0], da0 = sl[k * 3 + 1] - c0[1], db0 = sl[k * 3 + 2] - c0[2];
-          const dl1 = sl[k * 3] - c1[0], da1 = sl[k * 3 + 1] - c1[1], db1 = sl[k * 3 + 2] - c1[2];
-          const w = sw[k];
-          if (dl1 * dl1 + da1 * da1 + db1 * db1 < dl0 * dl0 + da0 * da0 + db0 * db0) { s1 += w; t1[0] += sl[k * 3] * w; t1[1] += sl[k * 3 + 1] * w; t1[2] += sl[k * 3 + 2] * w; }
-          else { s0 += w; t0[0] += sl[k * 3] * w; t0[1] += sl[k * 3 + 1] * w; t0[2] += sl[k * 3 + 2] * w; }
-        }
-        if (s0 > 0) c0 = t0.map(v => v / s0);
-        if (s1 > 0) c1 = t1.map(v => v / s1);
-      }
-      const sep = Math.hypot(c0[0] - c1[0], c0[1] - c1[1], c0[2] - c1[2]);
-      if (sep > thr && Math.abs(s0 - s1) > .15 * (s0 + s1)) { const m = s0 >= s1 ? c0 : c1; cl = m[0]; ca = m[1]; cb = m[2]; }
+    const i=y*W+x;alpha[i]=total/((bottom-top)*(right-left));if(total<=1e-9)continue;
+    const median=[0,0,0];
+    for(let c=0;c<3;c++) {
+      const order=pts.map((_,k)=>k).sort((a,b)=>pts[a][c]-pts[b][c]);let sum=0;
+      for(const k of order){sum+=votes[k];median[c]=pts[k][c];if(sum>=total*(.5-1e-12))break;}
     }
-    lab[o * 3] = cl; lab[o * 3 + 1] = ca; lab[o * 3 + 2] = cb;
+    let sum=0;const value=[0,0,0];
+    pts.forEach((p,k)=>{if(p.reduce((d,v,c)=>d+(v-median[c])**2,0)<=.02**2){sum+=votes[k];for(let c=0;c<3;c++)value[c]+=p[c]*votes[k];}});
+    for(let c=0;c<3;c++)lab[i*3+c]=sum>1e-9?value[c]/sum:median[c];
   }
-  return {lab, alpha};
+  const coherent=new Uint8Array(W*H);
+  const median=values=>{values.sort((a,b)=>a-b);return (values[(values.length-1)>>1]+values[values.length>>1])/2;};
+  for(let y=0;y<H;y++){
+    const opaque=[];for(let x=0;x<W;x++)if(alpha[y*W+x]>=.5)opaque.push(y*W+x);
+    if(opaque.length<Math.max(4,W*.5))continue;
+    const med=[0,1,2].map(c=>median(opaque.map(i=>lab[i*3+c])));
+    const near=opaque.filter(i=>Math.hypot(...med.map((v,c)=>lab[i*3+c]-v))<.008);
+    if(near.length>=Math.max(4,W*.5)){
+      const row=[0,1,2].map(c=>median(near.map(i=>lab[i*3+c])));
+      for(const i of near){coherent[i]=1;if(clean)lab.set(row,i*3);}
+    }
+  }
+  if(edges>0) snapFringes(lab,alpha,W,H,edges,coherent);
+  return {lab,alpha};
+}
+function snapFringes(lab,alpha,W,H,edges,coherent) {
+  const source=lab.slice(),threshold=.08+.08*(1-Math.min(edges,1));
+  const dist=(a,b)=>Math.hypot(...a.map((v,c)=>v-b[c]));
+  for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++) {
+    if(coherent[y*W+x]){
+      const at=yy=>Array.from(source.slice((yy*W+x)*3,(yy*W+x)*3+3));
+      const near=Math.max(dist(at(y),at(y-1)),dist(at(y),at(y+1)));
+      const far=Math.max(dist(at(y-1),at(Math.max(0,y-2))),dist(at(y+1),at(Math.min(H-1,y+2))));
+      if(near<=far*3+.015)continue;
+    }
+    const ns=[];let opaque=true;
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const i=(y+dy)*W+x+dx;if(alpha[i]<.5)opaque=false;ns.push(Array.from(source.slice(i*3,i*3+3)));}
+    if(!opaque)continue;
+    let lo=ns[0],hi=ns[0];for(const p of ns){if(Math.round(p[0]*1e6)<Math.round(lo[0]*1e6))lo=p;if(Math.round(p[0]*1e6)>Math.round(hi[0]*1e6))hi=p;}
+    const delta=hi.map((v,c)=>v-lo[c]),d2=delta.reduce((d,v)=>d+v*v,0);if(d2<threshold**2)continue;
+    const v=ns[4],t=v.reduce((d,a,c)=>d+(a-lo[c])*delta[c],0)/d2;
+    if(t<=.015||t>=.985||dist(v,lo.map((a,c)=>a+t*delta[c]))>.04)continue;
+    if(ns.filter(p=>dist(p,lo)<.025).length<2||ns.filter(p=>dist(p,hi)<.025).length<2)continue;
+    lab.set(t<=.5+1e-7?lo:hi,(y*W+x)*3);
+  }
 }
 
 /* ---------- palette ---------- */
@@ -481,14 +498,34 @@ function mapPalette(source, name) {
     return lo===hi?rgb[lo]:lab2rgb8(...lab[lo].map((v,j)=>v*(hi-p)+lab[hi][j]*(p-lo)));
   });
 }
-function cleanBands(idx,W,H) {
-  for(let y=0;y<H;y++) for(let x=0;x<W;x++) {
-    const i=y*W+x,v=idx[i]; if(v<0) continue;
-    const ns=[];
-    for(let yy=Math.max(0,y-1);yy<Math.min(H,y+2);yy++) for(let xx=Math.max(0,x-1);xx<Math.min(W,x+2);xx++) if(yy!==y||xx!==x) ns.push(idx[yy*W+xx]);
-    if(!ns.length||ns.includes(v)||ns.includes(-1)) continue;
-    const counts=new Map(); ns.forEach(k=>counts.set(k,(counts.get(k)||0)+1));
-    for(const [k,count] of counts) if(count>ns.length/2){idx[i]=k;break;}
+function cleanBands(idx,W,H,palette=null) {
+  for(let pass=0;pass<2;pass++) {
+    const before=idx.slice();
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++) {
+      const i=y*W+x,v=before[i];if(v<0)continue;
+      const coords=[],ns=[];
+      for(let yy=Math.max(0,y-1);yy<Math.min(H,y+2);yy++)for(let xx=Math.max(0,x-1);xx<Math.min(W,x+2);xx++)if(yy!==y||xx!==x){coords.push([yy,xx]);ns.push(before[yy*W+xx]);}
+      if(!ns.length||ns.includes(-1))continue;
+      if([[0,1],[1,0],[1,1],[1,-1]].some(([dy,dx])=>y-dy>=0&&y+dy<H&&x-dx>=0&&x-dx<W&&x+dx>=0&&x+dx<W&&before[(y-dy)*W+x-dx]===v&&before[(y+dy)*W+x+dx]===v))continue;
+      const same=ns.filter(k=>k===v).length;
+      let thin=false;
+      if(same<=2)for(const [yy,xx] of coords)if(before[yy*W+xx]===v){let count=0;for(let a=Math.max(0,yy-1);a<Math.min(H,yy+2);a++)for(let b=Math.max(0,xx-1);b<Math.min(W,xx+2);b++)if(before[a*W+b]===v)count++;if(count<=3)thin=true;}
+      if(thin)continue;
+      const vals=[...new Set(ns)].sort((a,b)=>a-b),counts=vals.map(k=>ns.filter(v=>v===k).length),count=Math.max(...counts),best=vals[counts.indexOf(count)];
+      if(same===0){
+        if(count>=ns.length/2)idx[i]=best;
+        else if(palette){
+          const dist=(a,b)=>Math.hypot(...[0,1,2].map(c=>palette[a*3+c]-palette[b*3+c]));
+          const sums=ns.map(a=>ns.reduce((s,b)=>s+dist(a,b),0)),k=sums.indexOf(Math.min(...sums));
+          if(ns.filter(a=>dist(a,ns[k])<.04).length>=ns.length*.75&&dist(v,ns[k])>.04)idx[i]=ns[k];
+        }
+      } else if(same>=2&&y>0&&y<H-1&&x>0&&x<W-1&&[before[i-W],before[i+W],before[i-1],before[i+1]].filter(k=>k===v).length===1){
+        for(const [dy,dx] of [[-1,0],[1,0],[0,-1],[0,1]])if(before[(y+dy)*W+x+dx]===v){idx[i]=before[(y-dy)*W+x-dx];break;}
+      } else if(count>=5){
+        const card=[[y-1,x],[y+1,x],[y,x-1],[y,x+1]].filter(([a,b])=>a>=0&&a<H&&b>=0&&b<W).map(([a,b])=>before[a*W+b]);
+        if(card.filter(k=>k===best).length>=3)idx[i]=best;
+      }
+    }
   }
 }
 
@@ -497,7 +534,7 @@ function pixelate(o) {
   const g = gridFor(o.cells, o.square), {W, H} = g;
   const toneKey = JSON.stringify([o.colors,o.edges,o.vivid,o.contrast,o.sat,o.gamma,o.levels,o.bg,o.dither,o.clean !== false]);
   if(g.tones && g.tones.key === toneKey) return {...g.tones, pal:mapPalette(g.tones.pal,o.palette)};
-  const {lab, alpha} = cellColours(g, o.edges);
+  const {lab, alpha} = cellColours(g, o.edges, o.clean!==false);
   const n = W * H, opaque = new Uint8Array(n);
   for (let i = 0; i < n; i++) opaque[i] = alpha[i] >= .5 ? 1 : 0;
   if (o.bg) { const cut = floodBg(lab, alpha, W, H, .09); for (let i = 0; i < n; i++) if (cut[i]) opaque[i] = 0; }
@@ -546,7 +583,7 @@ function pixelate(o) {
     for (let q = 0; q < K; q++) { const d = (l - pl[q * 3]) ** 2 + (a - pl[q * 3 + 1]) ** 2 + (b - pl[q * 3 + 2]) ** 2; if (d < bd) { bd = d; best = q; } }
     idx[i] = best; used[best] = 0;
   }
-  if (o.clean !== false) cleanBands(idx, W, H);
+  if (o.clean !== false) cleanBands(idx, W, H, pl);
   used.fill(-1); for (const k of idx) if(k >= 0) used[k] = 0;
   const remap = new Int32Array(K).fill(-1), pal = []; let r = 0;
   for (let q = 0; q < K; q++) if (used[q] === 0) { remap[q] = r++; pal.push(pal8[q]); }
