@@ -51,7 +51,7 @@ body.has-photo .stage{flex:none;margin:auto 0;width:var(--fw,0px);height:var(--f
 /* A proportioned upload card, with a working before/after preview. */
 body:not(.has-photo) main{display:block;padding-bottom:24px}
 body:not(.has-photo) .stage{height:100%;width:100%;display:grid;place-items:center;background-image:linear-gradient(rgba(109,240,184,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(109,240,184,.035) 1px,transparent 1px);background-size:24px 24px}
-.welcome{width:84%;display:flex;flex-direction:column;align-items:center;gap:20px;padding:24px 0}
+.welcome{width:90%;display:flex;flex-direction:column;align-items:center;gap:20px;padding:24px 0}
 .welcome h2{font:600 clamp(26px,3.2vw,44px)/1.12 ui-sans-serif,system-ui,sans-serif;letter-spacing:-.045em;margin:0;text-align:center}
 .welcome>p{margin:-8px 0 0;color:var(--dim);font-size:13px;text-align:center}
 .drop{position:relative;display:flex;flex-direction:column;align-items:center;gap:16px;padding:20px;width:100%;border:1px solid rgba(109,240,184,.25);border-radius:24px;background:rgba(233,242,237,.035);color:inherit;text-align:center;box-shadow:0 24px 64px -40px #000;transition:border-color .25s,background .25s}
@@ -170,54 +170,67 @@ body.shown .side{opacity:1;transform:none}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 
-/* Option C: a full studio, with the photograph as the working surface. */
-header{justify-content:flex-start;gap:24px;padding:12px 24px;border-bottom:1px solid var(--line);min-height:72px}
-h1 canvas{height:20px!important;width:auto!important}
-.header-actions{display:flex;gap:8px;align-items:center}
-.ghost{height:44px;border-radius:10px;color:var(--text)}
+body:not(.has-photo) .image-plane,body:not(.has-photo) #origClip{display:none}
+/* Approved remake: system type, image left, sheet-style controls right. */
+html,body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+button{min-height:44px}header{justify-content:space-between;padding:8px 24px;min-height:64px;border-bottom:1px solid var(--line)}
+h1 canvas{height:12px!important;width:auto!important}.header-actions{display:flex;gap:8px}.ghost{height:44px;border-radius:999px}
 body.has-photo main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:0;padding:0;align-items:stretch;position:relative;overflow:hidden}
-.workspace{min-width:0;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;padding:32px 32px 84px;overflow:hidden}
-body:not(.has-photo) .workspace{height:100%}
-body.has-photo .stage{margin:0;border-radius:4px;box-shadow:0 0 0 1px var(--line);flex:none}
+.workspace{min-width:0;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;padding:32px 32px 96px;overflow:hidden;background:radial-gradient(120% 90% at 50% 40%,rgba(109,240,184,.05),rgba(0,0,0,.15))}
+body:not(.has-photo) .workspace{height:100%}body.has-photo .stage{margin:0;border-radius:16px;box-shadow:0 18px 50px #0007,0 0 0 1px var(--line);flex:none}
 .image-plane{position:absolute;inset:0;transform-origin:center;will-change:transform}
-#origClip{position:absolute;inset:0;clip-path:inset(0);pointer-events:none;z-index:2}
-#origClip #orig{opacity:1}
-#origClip{display:none}.stage.compare #origClip{display:block}
- .original-pill{display:none;position:absolute;bottom:12px;left:50%;transform:translateX(-50%);z-index:4;height:44px;padding:0 18px;border:1px solid var(--line);border-radius:999px;background:rgba(10,13,12,.65);backdrop-filter:blur(12px);color:var(--text);font-size:12px;touch-action:none}
-body.has-photo .original-pill{display:block}.stage.compare .original-pill{border-color:var(--accent);color:var(--accent)}
-.zoom-bar{display:none;position:absolute;bottom:24px;left:50%;transform:translateX(-50%);align-items:center;padding:4px;border:1px solid var(--line);border-radius:14px;background:rgba(233,242,237,.05);gap:4px}
-body.has-photo .zoom-bar{display:flex}.zoom-bar button{height:44px;min-width:48px;border:0;border-radius:9px;background:transparent;color:var(--dim)}
-.zoom-bar button[aria-pressed="true"]{color:var(--accent);background:var(--glass2)}
-body.has-photo .side{width:auto;height:100%;min-height:0;padding:24px 20px max(20px,env(safe-area-inset-bottom));border-left:1px solid var(--line);gap:20px;background:rgba(233,242,237,.025);opacity:1;transform:none!important}
-.card{border:0;background:transparent;padding:0;gap:20px;overflow-y:auto;min-height:0;flex:1}
-.tweaks{border:0;padding:0;gap:18px}.lab{font-size:12px;letter-spacing:0;text-transform:none}.main-lab{font-size:14px}
-.chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;overflow:visible;margin:0;padding:0;mask-image:none;-webkit-mask-image:none}
-.chip{width:auto;min-width:0;padding:5px;gap:5px;border-radius:9px}.chip small{font-size:10px;line-height:18px}
-.chip canvas{display:block;width:100%;height:54px;object-fit:cover;image-rendering:pixelated;border-radius:4px;background:var(--glass)}
-.chip .sw{height:3px}.palette-group{display:flex;flex-direction:column;gap:12px}
-.toggles{gap:24px}.actions{display:flex;flex-direction:column;gap:10px;flex:none;margin-top:auto;padding-top:16px;border-top:1px solid var(--line)}
-.export-options{display:flex;align-items:center;gap:8px}.export-options .lab{flex:1;font-size:11px;flex-direction:column;align-items:flex-start;gap:2px}.export-options .lab b{font-size:11px}
-.row2#sizes{display:flex;gap:4px}#sizes button{height:44px;width:44px;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--glass);font-size:12px;color:var(--dim)}
-#sizes button[aria-pressed="true"]{border-color:var(--accent);color:var(--text)}
-.downloads{display:flex;gap:8px}.downloads .btn{height:52px;border-radius:12px;font-size:13px;padding:0 12px}.downloads #dlSvg{font-weight:500;font-size:12px}
-#grabber{display:none}.pill{display:none!important}
-@media(min-width:900px) and (max-height:900px){
- body.has-photo .side{padding:16px;gap:12px}.card{gap:12px}.tweaks{gap:12px}.chip canvas{height:32px}.chip .sw{display:none}.chips{gap:6px}.chip{padding:4px;gap:3px}.palette-group{gap:8px}.actions{padding-top:10px;gap:8px}
-}
+#origClip{position:absolute;inset:0;pointer-events:none;z-index:2;opacity:0;transition:opacity .22s ease}
+#origClip #orig{opacity:1}.stage.compare #origClip{opacity:1}
+#pixelPlane{opacity:1;transition:opacity .22s ease}.stage.compare #pixelPlane{opacity:0}
+.original-pill{display:none;position:absolute;bottom:8px;left:8px;z-index:4;height:44px;padding:8px;border:0;background:none;color:var(--text);font-size:12px;touch-action:none}
+.original-pill span{display:flex;align-items:center;height:28px;padding:0 12px;border-radius:999px;background:rgba(10,13,12,.42);backdrop-filter:blur(14px) saturate(1.4);box-shadow:inset 0 0 0 .5px #ffffff38;transition:background .22s,color .22s}
+body.has-photo .original-pill{display:block}.stage.compare .original-pill span{background:rgba(255,255,255,.88);color:var(--bg)}
+.zoom-bar{display:none;position:absolute;bottom:8px;left:50%;transform:translateX(-50%);align-items:center;gap:4px}
+body.has-photo .zoom-bar{display:flex}.zoom-bar button{height:44px;min-width:48px;border:0;border-radius:12px;background:transparent;color:var(--dim)}
+.zoom-bar button[aria-pressed=true]{background:var(--glass2);color:var(--text)}
+.peek-hint{display:none;position:absolute;bottom:56px;margin:0;text-align:center;font-size:13px;color:var(--dim)}body.has-photo .peek-hint{display:block}
+body.has-photo .side{width:auto;height:100%;min-height:0;padding:16px;border-left:1px solid var(--line);gap:16px;background:rgba(233,242,237,.05);opacity:1;transform:none}
+.card{border:0;background:transparent;padding:0;gap:16px;overflow-y:auto;min-height:0;flex:1}
+.tweaks{border:0;padding:0;gap:16px}.lab{font-size:13px;letter-spacing:0;text-transform:none}.main-lab{font-weight:400;color:var(--dim)}
+.sl input::-webkit-slider-runnable-track{height:6px}.sl input::-webkit-slider-thumb{width:26px;height:26px;margin-top:-10px;border-radius:50%;box-shadow:0 2px 8px #0008}
+.sl input::-moz-range-track,.sl input::-moz-range-progress{height:6px}.sl input::-moz-range-thumb{width:26px;height:26px;border-radius:50%;box-shadow:0 2px 8px #0008}
+.ticks,.ends{display:none}.chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;overflow:visible;margin:0;padding:0;mask-image:none;-webkit-mask-image:none}
+.chip{width:auto;min-width:0;padding:4px;gap:4px;border-radius:12px;background:none}.chip small{font-size:11px;line-height:16px}
+.chip canvas{display:block;width:100%;height:40px;object-fit:cover;image-rendering:pixelated;border-radius:8px;background:var(--glass)}
+.chip[aria-pressed=true]{color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:none}.chip .sw{display:none}
+.palette-group{display:flex;flex-direction:column;gap:8px}.toggles{display:flex;flex-direction:column;gap:8px}
+.toggles label,.toggle{position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:52px;padding:8px 12px;border-radius:16px;background:var(--glass);cursor:pointer}
+.toggle-text{display:flex;flex-direction:column}.toggle-text b{font-size:15px;font-weight:500;color:var(--text)}.toggle-text small{font-size:12px;color:var(--dim)}
+.toggles input,.toggle input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:1}
+.switch{flex:none;width:48px;height:28px;border-radius:32px;background:rgba(233,242,237,.2);position:relative;transition:background .22s}
+.switch:after{content:"";position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .22s}
+input:checked~.switch{background:var(--accent)}input:checked~.switch:after{transform:translateX(20px)}input:focus-visible~.switch{outline:2px solid var(--accent);outline-offset:4px}
+.actions{display:flex;flex:none}.actions .btn{width:100%;height:52px;border-radius:16px;box-shadow:none}.pill{display:none!important}#grabber{display:none}
+#exportDialog{position:fixed;inset:0;margin:0;padding:0;border:0;width:100%;height:100%;max-width:none;max-height:none;background:transparent;color:var(--text);overflow:hidden}
+#exportDialog::backdrop{background:rgba(0,0,0,.64);backdrop-filter:blur(6px)}
+.export-sheet{position:absolute;right:16px;bottom:16px;width:360px;display:flex;flex-direction:column;gap:8px;max-height:calc(100% - 32px);overflow:auto}
+.export-group{padding:16px;border-radius:24px;background:rgba(34,44,40,.86);backdrop-filter:blur(30px) saturate(1.5);box-shadow:inset 0 0 0 .5px #ffffff30;display:flex;flex-direction:column;gap:16px}
+.export-title{display:flex;flex-direction:column;text-align:center;gap:4px}.export-title h2{font-size:16px;font-weight:600;margin:0}.export-title small,.export-sub{font-size:12px;color:var(--dim);margin:0;text-align:center}
+.segments{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;background:rgba(233,242,237,.08);border-radius:12px}#sizes{grid-template-columns:repeat(4,minmax(0,1fr))}
+.segments button{border:0;border-radius:8px;background:none;font-size:14px;color:var(--dim);padding:0 8px}.segments button[aria-pressed=true]{background:#2b3733;color:var(--text);box-shadow:0 1px 4px #0006}
+.custom-scale{display:flex;align-items:center;justify-content:space-between;gap:16px;font-size:14px}.custom-scale input{width:96px;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--glass);padding:8px}
+.export-group .toggle{padding:8px 0;background:none;border-top:1px solid var(--line);border-radius:0}
+.export-group .btn{height:48px;min-height:48px;border-radius:16px;font-weight:500;font-size:15px}.export-secondary{display:flex;gap:8px}.export-secondary button{flex:1}
+.cancel{min-height:52px;border:0;border-radius:24px;background:rgba(34,44,40,.86);backdrop-filter:blur(30px);font-size:16px;font-weight:600;color:var(--accent)}
+[hidden]{display:none!important}
 @media(max-width:899px){
- header{padding:8px 12px;gap:12px;min-height:64px;justify-content:space-between}h1 canvas{height:13px!important}.header-actions{gap:4px}.ghost{font-size:11px;padding:0 9px}
- body.has-photo main{display:block}.workspace{height:calc(100% - 244px);width:100%;padding:0 0 62px;align-items:center}
- body.has-photo .stage{border-radius:0;box-shadow:none}.zoom-bar{bottom:8px}
- body.has-photo .side{position:absolute;inset:auto 0 0;width:100%;height:calc(100% - 36px);padding:0 16px max(24px,env(safe-area-inset-bottom));border-left:0;border-top:1px solid var(--line);border-radius:24px 24px 0 0;background:rgba(16,23,19,.86);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);gap:12px;transform:translateY(var(--sheet-y,0px))!important;z-index:6}
- #grabber{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;height:44px;flex:none;border:0;background:transparent;color:var(--dim);font-size:11px;touch-action:none}
- #grabber:before{content:"";width:32px;height:4px;border-radius:8px;background:var(--dim)}
- .card{flex:1;gap:16px}.tweaks{gap:14px}.chip canvas{height:56px}.chips{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.chip small{font-size:9px}.chip{padding:3px}
- .side:not(.expanded) .card{flex:none;height:86px;overflow:hidden}.side:not(.expanded) .sliders,.side:not(.expanded) .col-control,.side:not(.expanded) .toggles,.side:not(.expanded) .palette-label{display:none}
- .side:not(.expanded) .chips{display:flex;overflow-x:auto;padding-bottom:4px}.side:not(.expanded) .chip{width:64px;flex:none}.side:not(.expanded) .chip canvas{height:44px}
- .actions{margin-top:0;padding-top:10px;gap:8px}.side:not(.expanded) .export-options{display:none}
- .side:not(.expanded) .downloads .btn{height:48px}.downloads .btn.primary{box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}.side.expanded .card{padding-bottom:8px}
+ header{padding:8px 16px;gap:16px;min-height:64px}.ghost{font-size:14px;padding:0 16px}
+ body.has-photo main{display:block}.workspace{height:calc(100% - var(--panel-height,520px));padding:8px 16px 48px;width:100%;min-height:160px}
+ body.has-photo .stage{border-radius:12px}body.has-photo .peek-hint{display:none}.zoom-bar{bottom:0}
+ body.has-photo .side{position:absolute;inset:auto 0 0;width:100%;height:var(--panel-height,520px);padding:0 16px max(16px,env(safe-area-inset-bottom));border-left:0;border-top:1px solid var(--line);border-radius:24px 24px 0 0;background:rgba(16,23,19,.86);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);gap:8px;transform:translateY(var(--sheet-y,0px));z-index:6}
+ #grabber{display:flex;align-items:center;justify-content:center;width:100%;height:44px;flex:none;border:0;background:none;color:var(--dim);font-size:0;touch-action:none}
+ #grabber:before{content:"";width:36px;height:4px;border-radius:8px;background:rgba(233,242,237,.25)}
+ .card,.tweaks{gap:8px}.palette-group .chips{max-height:136px;overflow-y:auto;grid-auto-rows:64px}.chip canvas{height:32px}.chips{grid-template-columns:repeat(3,minmax(0,1fr))}.toggles{gap:8px}.toggles label{min-height:52px}.actions .btn{height:48px}
+ .side:not(.expanded) .card{flex:none;height:84px;overflow:hidden}.side:not(.expanded) .sliders,.side:not(.expanded) .col-control,.side:not(.expanded) .toggles,.side:not(.expanded) .palette-label{display:none}
+ .side:not(.expanded) .chips{display:flex;overflow-x:auto;max-height:none}.side:not(.expanded) .chip{width:80px;flex:none}
+ .export-sheet{left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));width:auto;max-height:calc(100% - 32px - env(safe-area-inset-top))}
 }
-
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
@@ -245,10 +258,11 @@ body.has-photo .side{width:auto;height:100%;min-height:0;padding:24px 20px max(2
     </div>
     <div class="image-plane" id="pixelPlane"><canvas id="out"></canvas><canvas id="previous" aria-hidden="true"></canvas></div>
     <div id="origClip"><div class="image-plane" id="photoPlane"><canvas id="orig"></canvas></div></div>
-    <button class="original-pill" id="originalBtn" type="button" aria-label="Hold to show original photo">Original</button>
+    <button class="original-pill" id="originalBtn" type="button" aria-label="Hold to show original photo"><span>Original</span></button>
     <div class="pill" id="pill" aria-hidden="true">Hold the picture to compare</div>
   </section>
 
+  <p class="peek-hint">Hold the image, or hold Space, to see the original.</p>
   <div class="zoom-bar" role="group" aria-label="Image zoom"><button type="button" data-zoom="1" aria-pressed="true">1x</button><button type="button" data-zoom="2" aria-pressed="false">2x</button><button type="button" data-zoom="4" aria-pressed="false">4x</button></div>
   </div>
   <section class="side" id="side" aria-label="Controls">
@@ -272,16 +286,32 @@ body.has-photo .side{width:auto;height:100%;min-height:0;padding:24px 20px max(2
             <div class="ticks" id="tkCol"></div>
           </div>
         </div>
-        <div class="palette-group"><div class="lab palette-label">Palettes</div><div class="chips" id="palChips" role="group" aria-label="Palette"></div></div>
-        <div class="row2 toggles"><label><input id="clean" type="checkbox" checked> Clean</label><label><input id="dither" type="checkbox"> Retro texture</label></div>
+        <div class="palette-group"><div class="lab palette-label"><span>Palette</span><b id="paletteV">Original</b></div><div class="chips" id="palChips" role="group" aria-label="Palette"></div></div>
+        <div class="toggles">
+          <label><input id="clean" type="checkbox" checked><span class="toggle-text"><b>Sharp edges</b><small>Keeps outlines crisp</small></span><i class="switch" aria-hidden="true"></i></label>
+          <label><input id="dither" type="checkbox"><span class="toggle-text"><b>Retro texture</b><small>Old-game shading between colours</small></span><i class="switch" aria-hidden="true"></i></label>
+        </div>
       </div>
     </div>
-    <div class="actions">
-      <div class="export-options"><div class="lab"><span>PNG size</span><b id="pngPx"></b></div><div class="row2" id="sizes"><button type="button" data-v="512" aria-label="Small PNG" aria-pressed="false">S</button><button type="button" data-v="1024" aria-label="Medium PNG" aria-pressed="true">M</button><button type="button" data-v="2048" aria-label="Large PNG" aria-pressed="false">L</button></div></div>
-      <div class="downloads"><button class="btn primary" id="dlPng" type="button" disabled>Download PNG</button><button class="btn" id="dlSvg" type="button" disabled>SVG</button></div>
-    </div>
+    <div class="actions"><button class="btn primary" id="exportBtn" type="button" aria-haspopup="dialog" disabled>Export…</button></div>
   </section>
 </main>
+<dialog id="exportDialog" aria-labelledby="exportTitle">
+  <div class="export-sheet" id="exportSheet">
+    <div class="export-group">
+      <div class="export-title"><h2 id="exportTitle">Export</h2><small id="pngPx"></small></div>
+      <div class="segments" id="formats" role="group" aria-label="Format"><button type="button" data-format="png" aria-pressed="true">PNG</button><button type="button" data-format="svg" aria-pressed="false">SVG</button></div>
+      <div class="segments" id="sizes" role="group" aria-label="Size"><button type="button" data-scale="1" aria-pressed="false">1×</button><button type="button" data-scale="4" aria-pressed="false">4×</button><button type="button" data-scale="8" aria-pressed="true">8×</button><button type="button" data-scale="custom" aria-pressed="false">Custom</button></div>
+      <label class="custom-scale" id="customRow" hidden>Scale<input id="customScale" type="number" min="1" max="32" step="1" value="8" inputmode="numeric"></label>
+      <p class="export-sub" id="exportHint">Each pixel becomes an 8 × 8 block.</p>
+      <label class="toggle"><input id="transparent" type="checkbox"><span class="toggle-text"><b>Transparent background</b><small>Remove the colour around the edges</small></span><i class="switch" aria-hidden="true"></i></label>
+      <button class="btn" id="saveExport" type="button">Save PNG</button>
+      <div class="export-secondary"><button class="btn" id="copyExport" type="button">Copy</button><button class="btn" id="shareExport" type="button" hidden>Share…</button></div>
+      <p id="exportStatus" class="export-sub" role="status"></p>
+    </div>
+    <button class="cancel" id="cancelExport" type="button">Cancel</button>
+  </div>
+</dialog>
 <div class="toast" id="toast" role="status"></div>
 <input type="file" id="file" accept="image/*" hidden>
 
@@ -670,7 +700,7 @@ function toSvg(res, scale) {
 /* ---------- UI ---------- */
 const PAL_NAMES = {auto: "Original", mint: "Mint", gameboy: "Game Boy", mono: "Mono", pico8: "PICO-8", sunset: "Sunset", vaporwave: "Vaporwave", sepia: "Sepia", mustang: "Mustang", ocean: "Ocean"};
 const st = {cells: 64, colors: 16, palette: "auto", clean: true, dither: false, edges: .6, vivid: 1, contrast: 1, sat: 1, gamma: 1, levels: false, square: false, bg: false};
-let res = null, raf = 0, exportPx = 1024, ready = false, frame = {w: 0, h: 0, dpr: 0}, token = 0;
+let res = null, raf = 0, exportScale = 8, ready = false, frame = {w: 0, h: 0, dpr: 0}, token = 0;
 const out = $("#out"), stage = $("#stage"), origC = $("#orig"), body = document.body, main = $("#main"), side = $("#side");
 const cellsOf = v => Math.round(16 * Math.pow(20, v / 100));  // 16 (chunky) .. 320 (fine), log feel
 const gridOf = c => { if (!src) return c + ""; const [, , sw, sh] = cropBox(st.square); return c + " x " + Math.max(1, Math.round(c * sh / sw)); };
@@ -738,7 +768,7 @@ function swatchHTML(name) {
   return cols.map(c => `<span style="background:${c}"></span>`).join("");
 }
 function setPalette(k) {
-  st.palette = k;
+  st.palette = k; $("#paletteV").textContent=PAL_NAMES[k];
   chipBox.querySelectorAll(".chip").forEach(x => x.setAttribute("aria-pressed", x.dataset.v === k));
   schedule();
 }
@@ -842,7 +872,7 @@ function applyRender(r,mine){
   res=r;paint(r);appliedToken=mine;
   if(!ready) refreshPreviews();
   $("#cellsV").textContent=r.W+" x "+r.H;updateSizeLabel();
-  if(!ready){ready=true;$("#dlPng").disabled=false;$("#dlSvg").disabled=false;body.classList.add("shown");out.classList.add("in");
+  if(!ready){ready=true;$("#exportBtn").disabled=false;body.classList.add("shown");out.classList.add("in");
 
     spring(stage,1,v=>{stage.style.opacity=v;stage.style.transform=`scale(${.975+.025*v})`;},0);
     setTimeout(()=>$("#pill").classList.add("gone"),3800);
@@ -854,14 +884,15 @@ function draw(){
 }
 function schedule(){if(!raf)raf=requestAnimationFrame(draw);}
 window.addEventListener("pagehide",()=>{if(renderWorker)renderWorker.terminate();});
-function pngScale() { return res ? Math.max(1, Math.round(exportPx / Math.max(res.W, res.H))) : 1; }
-function updateSizeLabel() { if (res) $("#pngPx").textContent = res.W * pngScale() + " x " + res.H * pngScale(); }
+function pngScale() { return exportScale; }
+function updateSizeLabel() {
+  if(!res)return;
+  $("#pngPx").textContent=res.W*exportScale+" × "+res.H*exportScale+" px";
+  $("#exportHint").textContent="Each pixel becomes a "+exportScale+" × "+exportScale+" block.";
+  $("#saveExport").textContent="Save "+exportFormat.toUpperCase();
+}
 window.addEventListener("resize", () => { frame.w = 0; schedule(); });
 new ResizeObserver(() => { schedule(); }).observe(main);
-
-$("#sizes").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
-  $("#sizes").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); exportPx = +b.dataset.v; updateSizeLabel();
-}));
 
 /* load */
 let toastT = 0;
@@ -877,7 +908,7 @@ async function loadFile(f) {
   const w = bmp.width || bmp.naturalWidth, h = bmp.height || bmp.naturalHeight;
   setSource(loadCanvasFrom(bmp, w, h)); autoTone(); show();
 }
-function show() { resetView(); previewKey=""; ready=false;$("#dlSvg").disabled=true;$("#dlPng").disabled=true;out.classList.remove("in"); frame.w = 0; body.classList.add("has-photo"); syncSheet(); schedule(); }
+function show() { resetView(); previewKey=""; ready=false;$("#exportBtn").disabled=true;out.classList.remove("in"); frame.w = 0; body.classList.add("has-photo"); syncSheet(); schedule(); }
 const fileIn = $("#file");
 const pick = () => fileIn.click();
 $("#drop").addEventListener("click", e => { if (e.target.closest(".sample")) return; pick(); });
@@ -951,20 +982,20 @@ stage.addEventListener('keydown',e=>{
   else if(['+','=','-','0'].includes(e.key)){e.preventDefault();setZoom(e.key==='0'?1:zoom*(e.key==='-'?.8:1.25));}
 });
 let spaceCompare=null;
-window.addEventListener("keydown",e=>{if(e.code==='Space'&&!e.repeat&&!/^(INPUT|BUTTON)$/.test(document.activeElement.tagName)&&ready){e.preventDefault();spaceCompare=compare;setCompare(true);}});
+window.addEventListener("keydown",e=>{if(!exportDialog.open&&e.code==='Space'&&!e.repeat&&!/^(INPUT|BUTTON)$/.test(document.activeElement.tagName)&&ready){e.preventDefault();spaceCompare=compare;setCompare(true);}});
 window.addEventListener("keyup",e=>{if(e.code==='Space'&&spaceCompare!==null){setCompare(spaceCompare);spaceCompare=null;}});
 window.addEventListener("blur",()=>{pointers.clear();pinch=null;setCompare(false);if(spaceCompare!==null){setCompare(spaceCompare);spaceCompare=null;}});
 
 /* The sheet follows the finger, then settles with the existing interruptible spring. */
-let sheetY=0,sheetOpen=false,sheetDrag=null,suppressSheetClick=false;
+let sheetY=0,sheetOpen=true,sheetDrag=null,suppressSheetClick=false;
 const grabber=$("#grabber");
-function sheetMax(){return Math.max(0,side.clientHeight-244);}
-function applySheet(y){sheetY=y;side.style.setProperty('--sheet-y',y+'px');}
-function settleSheet(open,velocity=0){sheetOpen=open;side.classList.toggle('expanded',true);grabber.setAttribute('aria-expanded',open);grabber.textContent=open?'Back to photo':'Edit photo';
+function sheetMax(){return Math.max(0,side.clientHeight-208);}
+function applySheet(y){sheetY=y;side.style.setProperty('--sheet-y',y+'px');if(!matchMedia('(min-width:900px)').matches){$('#workspace').style.height=(main.clientHeight-side.clientHeight+y)+'px';layout();if(res)paint(res);}else $('#workspace').style.height='';}
+function settleSheet(open,velocity=0){sheetOpen=open;side.classList.toggle('expanded',true);grabber.setAttribute('aria-expanded',open);grabber.textContent=open?'Show more of the photo':'Show all controls';
   spring('sheet',open?0:sheetMax(),y=>{applySheet(y);if(!sheetOpen&&Math.abs(y-sheetMax())<.1)side.classList.remove('expanded');},sheetY);
   if(springs.has('sheet'))springs.get('sheet').v=velocity;
 }
-function syncSheet(){springs.delete('sheet');side.classList.toggle('expanded',sheetOpen);applySheet(sheetOpen?0:sheetMax());}
+function syncSheet(){main.style.setProperty('--panel-height',Math.min(560,Math.max(320,main.clientHeight-200))+'px');springs.delete('sheet');side.classList.toggle('expanded',sheetOpen);applySheet(sheetOpen?0:sheetMax());}
 grabber.onclick=e=>{if(e.detail>0&&suppressSheetClick){suppressSheetClick=false;return;}suppressSheetClick=false;settleSheet(!sheetOpen);};
 grabber.onpointerdown=e=>{springs.delete('sheet');sheetDrag={id:e.pointerId,y:e.clientY,start:sheetY,last:e.clientY,t:performance.now(),v:0,moved:false};side.classList.add('expanded');grabber.setPointerCapture(e.pointerId);};
 grabber.onpointermove=e=>{if(!sheetDrag||sheetDrag.id!==e.pointerId)return;const d=sheetDrag,now=performance.now();d.v=(e.clientY-d.last)/Math.max(1,now-d.t);d.last=e.clientY;d.t=now;d.moved ||= Math.abs(e.clientY-d.y)>4;const y=d.start+e.clientY-d.y,max=sheetMax();applySheet(y<0?y*.15:y>max?max+(y-max)*.15:y);};
@@ -990,14 +1021,65 @@ function save(blob, name) {
   if (h) { const r = new FileReader(); r.onload = () => h.postMessage({name, data: String(r.result).split(",")[1]}); r.readAsDataURL(blob); return; }
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
-function downloadPng() {
-  if (!res) return; const id = toImageData(res, pngScale());
-  const c = document.createElement("canvas"); c.width = id.width; c.height = id.height; c.getContext("2d").putImageData(id, 0, 0);
-  c.toBlob(b => save(b, "pixel-art-" + res.W + "x" + res.H + ".png"), "image/png");
+let exportFormat='png', exportBusy=false;
+const exportDialog=$("#exportDialog");
+function exportStatus(message){$("#exportStatus").textContent=message;}
+function openExport(){if(!ready)return;setCompare(false);updateSizeLabel();exportStatus('');exportDialog.showModal();
+  spring('export-sheet',1,v=>{$('#exportSheet').style.transform=`translateY(${40*(1-v)}px)`;$('#exportSheet').style.opacity=v;},0);
+  const probe=new File([''], 'pixel-art.'+exportFormat,{type:exportFormat==='png'?'image/png':'image/svg+xml'});
+  $('#shareExport').hidden=!(navigator.share&&navigator.canShare&&navigator.canShare({files:[probe]}));
 }
-$("#dlPng").onclick = downloadPng;
-$("#dlSvg").onclick = () => { if (!res) return; save(new Blob([toSvg(res, 12)], {type: "image/svg+xml"}), "pixel-art-" + res.W + "x" + res.H + ".svg"); };
-window.pmPick = pick; window.pmSave = downloadPng;           // hooks for the Mac app menu
+function closeExport(){exportDialog.close();springs.delete('export-sheet');$('#exportBtn').focus();}
+$('#exportBtn').onclick=openExport;$('#cancelExport').onclick=closeExport;
+exportDialog.addEventListener('cancel',e=>{e.preventDefault();closeExport();});
+exportDialog.addEventListener('click',e=>{if(e.target===exportDialog)closeExport();});
+$('#formats').querySelectorAll('button').forEach(b=>b.onclick=()=>{exportFormat=b.dataset.format;$('#formats').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));updateSizeLabel();
+  const file=new File([''],'pixel-art.'+exportFormat,{type:exportFormat==='png'?'image/png':'image/svg+xml'});$('#shareExport').hidden=!(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]}));
+});
+$('#sizes').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+  $('#sizes').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  const custom=b.dataset.scale==='custom';$('#customRow').hidden=!custom;
+  if(custom){$('#customScale').focus();setCustomScale();}else{exportScale=+b.dataset.scale;exportStatus('');updateSizeLabel();}
+});
+function setCustomScale(){const n=Number($('#customScale').value);if(!Number.isInteger(n)||n<1||n>32){exportStatus('Choose a whole number from 1 to 32.');return false;}exportScale=n;exportStatus('');updateSizeLabel();return true;}
+$('#customScale').oninput=setCustomScale;
+// Reuse the untouched engine's border-connected background mask and merged runs.
+function exportResult(transparent){
+  const r=res;if(!transparent)return r;
+  const g=gridFor(st.cells,st.square),{lab,alpha}=cellColours(g,st.edges,st.clean!==false);
+  const mask=floodBg(lab,alpha,g.W,g.H,.09),idx=new Int16Array(r.idx);
+  for(let i=0;i<idx.length;i++)if(mask[i])idx[i]=-1;
+  return {...r,idx};
+}
+async function exportBlob(format=exportFormat){
+  if(!res)throw Error('Choose a photo first.');
+  if(!$('#customRow').hidden&&!setCustomScale())throw Error('Choose a whole number from 1 to 32.');
+  const r=exportResult($('#transparent').checked),scale=exportScale;
+  if(r.W*scale*r.H*scale>32000000)throw Error('That image is too large. Choose a smaller scale.');
+  if(format==='svg')return new Blob([toSvg(r,scale)],{type:'image/svg+xml'});
+  const id=toImageData(r,scale),c=document.createElement('canvas');c.width=id.width;c.height=id.height;c.getContext('2d').putImageData(id,0,0);
+  return new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(Error('Could not create the image. Try a smaller scale.')),'image/png'));
+}
+async function exportAction(action){
+  if(exportBusy)return;exportBusy=true;
+  const buttons=['saveExport','copyExport','shareExport'];buttons.forEach(id=>$('#'+id).disabled=true);
+  try{
+    if(action==='copy'&&(!navigator.clipboard?.write||!window.ClipboardItem)){exportStatus('Copy is unavailable here. Use Save to download the image.');return;}
+    const format=action==='copy'?'png':exportFormat;
+    const blobPromise=exportBlob(format),name='pixel-art-'+res.W+'x'+res.H+'.'+format;
+    if(action==='copy'){
+      await navigator.clipboard.write([new ClipboardItem({'image/png':blobPromise})]);exportStatus('Image copied as PNG.');
+    }else if(action==='share'){
+      const file=new File([await blobPromise],name,{type:format==='png'?'image/png':'image/svg+xml'});
+      if(!navigator.canShare?.({files:[file]})){exportStatus('Sharing is unavailable here. Use Save instead.');return;}
+      await navigator.share({files:[file]});exportStatus('Share sheet opened.');
+    }else{save(await blobPromise,name);exportStatus('Image ready to save.');}
+  }catch(e){if(e.name!=='AbortError')exportStatus(action==='copy'?'Could not copy the image. Use Save instead.':e.message||'Could not export. Try Save again.');}
+  finally{exportBusy=false;buttons.forEach(id=>$('#'+id).disabled=false);}
+}
+$('#saveExport').onclick=()=>exportAction('save');$('#copyExport').onclick=()=>exportAction('copy');$('#shareExport').onclick=()=>exportAction('share');
+function downloadPng(){exportBlob('png').then(b=>save(b,'pixel-art.png')).catch(e=>toast(e.message));}
+window.pmPick = pick; window.pmSave = downloadPng;
 window.pmOpenB64 = (b64, mime) => fetch("data:" + mime + ";base64," + b64).then(r => r.blob()).then(loadFile);   // Mac app: a file opened natively
 
 
