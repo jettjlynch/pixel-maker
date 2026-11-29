@@ -8,6 +8,16 @@ const root = path.resolve(__dirname, ".."),
 if (!dest) throw Error("Evidence directory required");
 (async () => {
   const reports = [];
+  const { sliders, renderRaces } = require("./slider_check.cjs");
+  for (const [engine, input] of [["chromium", "mouse"], ["chromium", "cdp-touch"], ["webkit", "mouse"], ["webkit", "synthetic-touch"]]) {
+    const browser = await pw[engine].launch();
+    try {
+      const page = await browser.newPage({viewport:{width:390,height:844},hasTouch:input!=="mouse",isMobile:input!=="mouse"});
+      await page.goto("file://" + root + "/web/index.html");
+      reports.push({ engine, input, sliders: await sliders(page, dest, engine, input) });
+      if (input === "mouse") await renderRaces(page, dest, engine);
+    } finally { await browser.close(); }
+  }
   for (const engine of ["chromium", "webkit"]) {
     const browser = await pw[engine].launch();
     try {
@@ -113,7 +123,10 @@ if (!dest) throw Error("Evidence directory required");
         );
         await page.mouse.down();
         assert(await page.evaluate(() => compare));
-        await page.waitForTimeout(260);
+        await page.waitForFunction(() =>
+          +getComputedStyle(document.querySelector("#origClip")).opacity === 1 &&
+          +getComputedStyle(document.querySelector("#pixelPlane")).opacity === 0,
+        );
         assert.equal(
           await page.evaluate(
             () =>

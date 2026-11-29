@@ -95,7 +95,8 @@ function tickSprings(now) {
   if (springs.size) springFrame = requestAnimationFrame(tickSprings);
 }
 
-/* ---- sliders: native range inputs (keyboard + screen reader for free), restyled; bubble, detent ticks, soft magnet ---- */
+/* Native range semantics and keyboard handling; pointer geometry is shared across browsers. */
+const activeSliders = new Set();
 function premiumSlider(o) {
   const el = $(o.input),
     wrap = el.closest(".sl"),
@@ -103,7 +104,7 @@ function premiumSlider(o) {
     tk = $(o.ticks),
     min = +el.min,
     max = +el.max,
-    THUMB = 30;
+    THUMB = 26;
   const pct = (v) => (v - min) / (max - min);
   const ticks = o.stops.map((s) => {
     const i = document.createElement("i");
@@ -131,13 +132,14 @@ function premiumSlider(o) {
         bub.style.opacity = v;
         bub.style.transform = `translate(-50%,${6 * (1 - v)}px) scale(${0.94 + 0.06 * v})`;
       },
-      0,
+      Number(bub.style.opacity) || 0,
     );
     wrap.classList.add("drag");
     wrap.parentElement.classList.add("dg");
     clearTimeout(hideT);
   };
   const hide = () => {
+    if (activeSliders.has(el)) return;
     clearTimeout(hideT);
     hideT = setTimeout(() => {
       spring(
@@ -147,7 +149,7 @@ function premiumSlider(o) {
           bub.style.opacity = v;
           bub.style.transform = `translate(-50%,${6 * (1 - v)}px) scale(${0.94 + 0.06 * v})`;
         },
-        1,
+        Number(bub.style.opacity) || 0,
       );
       wrap.classList.remove("drag");
       wrap.parentElement.classList.remove("dg");
@@ -169,12 +171,49 @@ function premiumSlider(o) {
     o.onInput(v);
     hide();
   });
-  el.addEventListener("pointerdown", show);
-  ["pointerup", "pointercancel"].forEach((e) =>
-    window.addEventListener(e, () => {
-      if (wrap.classList.contains("drag")) hide();
-    }),
-  );
+  let pointer = null, startValue = "";
+  const move = (e) => {
+    const r = el.getBoundingClientRect();
+    const fraction = Math.max(0, Math.min(1, (e.clientX - r.left - THUMB / 2) / (r.width - THUMB)));
+    const step = Number(el.step) || 1;
+    const next = min + Math.round(fraction * (max - min) / step) * step;
+    const before = el.value;
+    el.value = String(next);
+    if (el.value !== before) el.dispatchEvent(new Event("input", { bubbles: true }));
+    sync();
+  };
+  el.addEventListener("pointerdown", (e) => {
+    if (!e.isPrimary || e.button !== 0 || pointer !== null) return;
+    e.preventDefault(); // Own the gesture: no native step-towards tap or scroll takeover.
+    el.focus({ preventScroll: true });
+    pointer = e.pointerId;
+    startValue = el.value;
+    activeSliders.add(el);
+    clearTimeout(previewTimer);
+    try { el.setPointerCapture(pointer); } catch (_) { /* synthetic test events */ }
+    show();
+    move(e);
+  });
+  el.addEventListener("pointermove", (e) => {
+    if (e.pointerId !== pointer) return;
+    e.preventDefault();
+    move(e);
+  });
+  const finish = (e) => {
+    if (pointer === null || (e.pointerId !== undefined && e.pointerId !== pointer)) return;
+    if (e.type === "pointerup") move(e);
+    const id = pointer;
+    pointer = null;
+    activeSliders.delete(el);
+    if (el.hasPointerCapture(id)) el.releasePointerCapture(id);
+    if (el.value !== startValue) el.dispatchEvent(new Event("change", { bubbles: true }));
+    schedule(); // Commit even after cancellation: the last displayed value wins.
+    hide();
+  };
+  el.addEventListener("pointerup", finish);
+  el.addEventListener("pointercancel", finish);
+  el.addEventListener("lostpointercapture", finish);
+  window.addEventListener("blur", finish);
   new ResizeObserver(sync).observe(el);
   sync();
 }
@@ -348,30 +387,78 @@ function paint(r) {
   }
   ctx.putImageData(imgData, 0, 0);
 }
+// The exact engine runs only for committed state. Drag previews are disposable,
+// source-sampled grids; their dimensions always match the requested cell count.
+let previewSource = null, previewColours = [], previewPaletteKey = "", previewPalette = [];
+const previewCanvas = document.createElement("canvas");
+function fastPreview() {
+  if (previewSource !== src) {
+    previewSource = src;
+    previewPaletteKey = "";
+    const c = document.createElement("canvas");
+    c.width = c.height = 32;
+    const x = c.getContext("2d");
+    x.drawImage(srcCanvas, 0, 0, 32, 32);
+    const d = x.getImageData(0, 0, 32, 32).data;
+    previewColours = [];
+    for (let i = 0; i < d.length; i += 4)
+      if (d[i + 3] >= 128) previewColours.push([d[i], d[i + 1], d[i + 2]]);
+    previewColours.sort((a, b) => (a[0]*.2126+a[1]*.7152+a[2]*.0722)-(b[0]*.2126+b[1]*.7152+b[2]*.0722));
+  }
+  const key = st.colors + "|" + st.palette;
+  if (key !== previewPaletteKey) {
+    previewPaletteKey = key;
+    const colours = previewColours.length ? previewColours : [[0, 0, 0]];
+    const n = Math.min(st.colors, colours.length);
+    previewPalette = mapPalette(Array.from({length:n}, (_, i) => colours[Math.min(colours.length-1, Math.floor((i+.5)*colours.length/n))]), st.palette);
+  }
+  const W = st.cells, [, , sw, sh] = cropBox(st.square), H = Math.max(1, Math.round(W * sh / sw));
+  previewCanvas.width = W;
+  previewCanvas.height = H;
+  const ctx = previewCanvas.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(srcCanvas, ...cropBox(st.square), 0, 0, W, H);
+  const d = ctx.getImageData(0, 0, W, H).data, idx = new Int16Array(W * H), lookup = new Map();
+  // A small RGB lookup bounds nearest-colour work, even on a large grid.
+  for (let i = 0; i < idx.length; i++) {
+    const o = i * 4;
+    if (d[o+3] < 128) { idx[i] = -1; continue; }
+    const key = (d[o] >> 4) * 256 + (d[o+1] >> 4) * 16 + (d[o+2] >> 4);
+    let best = lookup.get(key);
+    if (best === undefined) {
+      let distance = Infinity;
+      best = 0;
+      for (let j = 0; j < previewPalette.length; j++) {
+        const p = previewPalette[j], v = (d[o]-p[0])**2+(d[o+1]-p[1])**2+(d[o+2]-p[2])**2;
+        if (v < distance) { best = j; distance = v; }
+      }
+      lookup.set(key, best);
+    }
+    idx[i] = best;
+  }
+  return { W, H, idx, pal: previewPalette };
+}
 let renderWorker = null,
   workerSource = null,
   workerBusy = false,
   pendingRender = null,
-  appliedToken = 0;
+  appliedToken = 0,
+  renderQuality = "none";
 try {
-  const engine = ENGINE_WORKER_SOURCE;
-  const url = URL.createObjectURL(
-    new Blob(
-      [
-        engine +
-          `
-onmessage=e=>{const d=e.data;if(d.src){src=d.src;cache={key:"",grid:null};}try{postMessage({id:d.id,r:pixelate(d.o)});}catch(error){postMessage({id:d.id,error:String(error)});}};`,
-      ],
-      { type: "text/javascript" },
-    ),
-  );
+  const url = URL.createObjectURL(new Blob([ENGINE_WORKER_SOURCE + `
+onmessage=e=>{const d=e.data;if(d.src){src=d.src;cache={key:"",grid:null};}
+try { const r=pixelate(d.o); const base=d.previews?pixelate({...d.o,cells:Math.min(d.o.cells,48),palette:"auto"}):null;
+postMessage({id:d.id,r,base,previewKey:d.previewKey}); }
+catch(error){postMessage({id:d.id,error:String(error)});}};`], { type: "text/javascript" }));
   renderWorker = new Worker(url);
   URL.revokeObjectURL(url);
   renderWorker.onmessage = (e) => {
     workerBusy = false;
     if (e.data.id === token) {
       if (e.data.error) toast("Could not render that image.");
-      else applyRender(e.data.r, e.data.id);
+      else {
+        applyRender(e.data.r, e.data.id);
+        if (e.data.base) applyPreviews(e.data.base, e.data.previewKey);
+      }
     }
     dispatchRender();
   };
@@ -382,81 +469,65 @@ onmessage=e=>{const d=e.data;if(d.src){src=d.src;cache={key:"",grid:null};}try{p
     toast("Preview uses compatibility mode.");
     schedule();
   };
-} catch (e) {
-  renderWorker = null;
-}
+} catch (e) { renderWorker = null; }
 function dispatchRender() {
   if (workerBusy || !pendingRender) return;
   const job = pendingRender;
   pendingRender = null;
+  if (job.id !== token) return;
   if (!renderWorker) {
     applyRender(pixelate(job.o), job.id);
+    if (job.previews) applyPreviews(pixelate({...job.o, cells:Math.min(job.o.cells,48), palette:"auto"}), job.previewKey);
     return;
   }
-  const message = { id: job.id, o: job.o };
-  if (workerSource !== src) {
-    message.src = src;
-    workerSource = src;
-  }
+  const message = { ...job };
+  if (workerSource !== src) { message.src = src; workerSource = src; }
   workerBusy = true;
   renderWorker.postMessage(message);
 }
-function applyRender(r, mine) {
+function applyRender(r, mine, quality = "full") {
   if (!r || mine !== token) return;
+  // Direct manipulation must not reveal the previous grid through a spring.
   const previous = $("#previous");
-  if (ready) {
-    const snapshot = document.createElement("canvas");
-    snapshot.width = out.width;
-    snapshot.height = out.height;
-    const sx = snapshot.getContext("2d");
-    sx.drawImage(out, 0, 0);
-    if (previous.width && previous.height) {
-      sx.globalAlpha = Number(previous.style.opacity) || 0;
-      sx.drawImage(previous, 0, 0, snapshot.width, snapshot.height);
-    }
-    previous.width = out.width;
-    previous.height = out.height;
-    previous.getContext("2d").drawImage(snapshot, 0, 0);
-    previous.style.opacity = 1;
-    springs.delete(previous);
-    spring(previous, 0, (v) => (previous.style.opacity = v), 1);
-  }
+  springs.delete(previous);
+  previous.style.opacity = 0;
   res = r;
   paint(r);
   appliedToken = mine;
-  if (!ready) refreshPreviews();
-  $("#cellsV").textContent = r.W + " x " + r.H;
+  renderQuality = quality;
+  $("#exportBtn").disabled = quality !== "full";
+  $("#cellsV").textContent = gridOf(st.cells);
   updateSizeLabel();
   if (!ready) {
     ready = true;
-    $("#exportBtn").disabled = false;
     body.classList.add("shown");
     out.classList.add("in");
-
-    spring(
-      stage,
-      1,
-      (v) => {
-        stage.style.opacity = v;
-        stage.style.transform = `scale(${0.975 + 0.025 * v})`;
-      },
-      0,
-    );
+    spring(stage, 1, (v) => {
+      stage.style.opacity = v;
+      stage.style.transform = `scale(${0.975 + 0.025 * v})`;
+    }, 0);
   } else out.classList.add("in");
 }
 function draw() {
   raf = 0;
   if (!src) return;
   layout();
-  pendingRender = { id: ++token, o: { ...st } };
+  if (activeSliders.size) {
+    applyRender(fastPreview(), token, "preview");
+    return;
+  }
+  const key = JSON.stringify([st.cells, st.colors, st.clean, st.dither]);
+  pendingRender = { id: token, o: { ...st }, previews: key !== previewKey, previewKey: key };
   dispatchRender();
 }
 function schedule() {
+  // Invalidate in the input task, before an old worker message can arrive.
+  ++token;
+  pendingRender = null;
+  $("#exportBtn").disabled = true;
   if (!raf) raf = requestAnimationFrame(draw);
 }
-window.addEventListener("pagehide", () => {
-  if (renderWorker) renderWorker.terminate();
-});
+window.addEventListener("pagehide", () => { if (renderWorker) renderWorker.terminate(); });
 function updateSizeLabel() {
   if (!res) return;
   $("#pngPx").textContent =
@@ -897,31 +968,20 @@ side.addEventListener("focusin", (e) => {
 
 let previewKey = "",
   previewTimer = 0;
-function refreshPreviews() {
-  if (!src) return;
-  const key = JSON.stringify([st.cells, st.colors, st.clean, st.dither]);
-  if (key === previewKey) return;
-  previewKey = key;
-  const base = pixelate({
-    ...st,
-    cells: Math.min(st.cells, 48),
-    palette: "auto",
-  });
+function applyPreviews(base, key) {
   if (!base) return;
+  previewKey = key;
   chipBox.querySelectorAll(".chip").forEach((b) => {
     const c = b.querySelector("canvas");
     c.width = base.W;
     c.height = base.H;
-    c.getContext("2d").putImageData(
-      toImageData({ ...base, pal: mapPalette(base.pal, b.dataset.v) }, 1),
-      0,
-      0,
-    );
+    c.getContext("2d").putImageData(toImageData({ ...base, pal: mapPalette(base.pal, b.dataset.v) }, 1), 0, 0);
   });
 }
 function queuePreviews() {
-  clearTimeout(previewTimer);
-  previewTimer = setTimeout(refreshPreviews, 80);
+  // Committed renders also produce the palette thumbnails in the worker.
+  // The change event covers accessibility tools that set a value directly.
+  if (!activeSliders.size) schedule();
 }
 for (const id of ["size", "colors", "clean", "dither"])
   $("#" + id).addEventListener("change", queuePreviews);
@@ -1054,7 +1114,12 @@ function exportResult(transparent) {
   return { ...r, idx };
 }
 async function exportBlob(format = exportFormat) {
-  if (!res) throw Error("Choose a photo first.");
+  if (!src) throw Error("Choose a photo first.");
+  const start = performance.now();
+  while (raf || pendingRender || appliedToken !== token || renderQuality !== "full") {
+    if (performance.now() - start > 30000) throw Error("The image is still rendering. Try again.");
+    await new Promise(resolve => setTimeout(resolve, 16));
+  }
   if (!$("#customRow").hidden && !setCustomScale())
     throw Error("Choose a whole number from 1 to 32.");
   const r = exportResult($("#transparent").checked),

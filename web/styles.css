@@ -488,7 +488,7 @@ body.shown .side {
   background: transparent;
   margin: 0;
   cursor: pointer;
-  touch-action: pan-y;
+  touch-action: none;
   outline: none;
 }
 .sl input::-webkit-slider-runnable-track {
@@ -583,9 +583,8 @@ body.shown .side {
   transform: translate(-50%, 6px) scale(0.9);
   transform-origin: 50% 100%;
   pointer-events: none;
-  transition:
-    opacity 0.2s var(--ease),
-    transform 0.3s var(--spring);
+  /* The JS spring owns opacity/scale; a second CSS tween trails it. */
+  transition: none;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
   font-variant-numeric: tabular-nums;
 }
