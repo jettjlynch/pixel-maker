@@ -7,3 +7,10 @@ BUILD_LOG.md.lock
 examples/src/cat-mustang-cutout.png
 
 dist/
+
+# Local build and verification files
+build/
+*.app/
+*.dSYM/
+.DS_Store
+evidence/

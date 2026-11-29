@@ -31,9 +31,16 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKUIDe
         window.setFrameAutosaveName("PixelMakerMain")
         if !window.setFrameUsingName("PixelMakerMain") { window.center() }
 
-        if let url = Bundle.main.url(forResource: "index", withExtension: "html") {
+        buildMenu()
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+
+        if let url = Bundle.main.url(forResource: "index", withExtension: "html"),
+           FileManager.default.isReadableFile(atPath: url.path) {
             if diagnostics { NSLog("PixelMaker loading bundled HTML; frame=%@", NSStringFromRect(web.frame)) }
             web.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+        } else {
+            showLoadError()
         }
         if diagnostics {
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
@@ -51,9 +58,15 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKUIDe
                 }
             }
         }
-        buildMenu()
-        window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func showLoadError() {
+        loaded = false
+        let alert = NSAlert()
+        alert.messageText = "Pixel Maker could not open the editor"
+        alert.informativeText = "Rebuild the app with app/build.sh, then open the complete PixelMaker.app bundle."
+        alert.addButton(withTitle: "Quit")
+        alert.beginSheetModal(for: window) { _ in NSApp.terminate(nil) }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { true }
@@ -62,8 +75,8 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKUIDe
     func application(_ app: NSApplication, open urls: [URL]) {
         if loaded { urls.first.map(openPhoto) } else { pending = urls }
     }
-    func webView(_ w: WKWebView, didFail nav: WKNavigation!, withError e: Error) { NSLog("PixelMaker load failed: %@", e.localizedDescription) }
-    func webView(_ w: WKWebView, didFailProvisionalNavigation nav: WKNavigation!, withError e: Error) { NSLog("PixelMaker load failed: %@", e.localizedDescription) }
+    func webView(_ w: WKWebView, didFail nav: WKNavigation!, withError e: Error) { NSLog("PixelMaker load failed (code %ld)", (e as NSError).code); showLoadError() }
+    func webView(_ w: WKWebView, didFailProvisionalNavigation nav: WKNavigation!, withError e: Error) { NSLog("PixelMaker load failed (code %ld)", (e as NSError).code); showLoadError() }
     func webViewWebContentProcessDidTerminate(_ w: WKWebView) { NSLog("PixelMaker web process ended, reloading"); w.reload() }
     func webView(_ w: WKWebView, didFinish nav: WKNavigation!) {
         if diagnostics { NSLog("PixelMaker navigation finished") }
