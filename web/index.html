@@ -206,17 +206,18 @@ body.has-photo .side{width:auto;height:100%;min-height:0;padding:16px;border-lef
 .switch:after{content:"";position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .22s}
 input:checked~.switch{background:var(--accent)}input:checked~.switch:after{transform:translateX(20px)}input:focus-visible~.switch{outline:2px solid var(--accent);outline-offset:4px}
 .actions{display:flex;flex:none}.actions .btn{width:100%;height:52px;border-radius:16px;box-shadow:none}.pill{display:none!important}#grabber{display:none}
-#exportDialog{position:fixed;inset:0;margin:0;padding:0;border:0;width:100%;height:100%;max-width:none;max-height:none;background:transparent;color:var(--text);overflow:hidden}
-#exportDialog::backdrop{background:rgba(0,0,0,.64);backdrop-filter:blur(6px)}
+#exportDialog{position:fixed;inset:0;margin:0;padding:0;border:0;width:100%;height:100%;max-width:none;max-height:none;background:rgba(0,0,0,.64);color:var(--text);overflow:hidden}
+#exportDialog::backdrop{background:transparent;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+body:has(#exportDialog[open]) .side{visibility:hidden}
 .export-sheet{position:absolute;right:16px;bottom:16px;width:360px;display:flex;flex-direction:column;gap:8px;max-height:calc(100% - 32px);overflow:auto}
-.export-group{padding:16px;border-radius:24px;background:rgba(34,44,40,.86);backdrop-filter:blur(30px) saturate(1.5);box-shadow:inset 0 0 0 .5px #ffffff30;display:flex;flex-direction:column;gap:16px}
+.export-group{padding:16px;border-radius:24px;background:#222c28;box-shadow:inset 0 0 0 .5px #ffffff30;display:flex;flex-direction:column;gap:16px}
 .export-title{display:flex;flex-direction:column;text-align:center;gap:4px}.export-title h2{font-size:16px;font-weight:600;margin:0}.export-title small,.export-sub{font-size:12px;color:var(--dim);margin:0;text-align:center}
 .segments{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;background:rgba(233,242,237,.08);border-radius:12px}#sizes{grid-template-columns:repeat(4,minmax(0,1fr))}
 .segments button{border:0;border-radius:8px;background:none;font-size:14px;color:var(--dim);padding:0 8px}.segments button[aria-pressed=true]{background:#2b3733;color:var(--text);box-shadow:0 1px 4px #0006}
 .custom-scale{display:flex;align-items:center;justify-content:space-between;gap:16px;font-size:14px}.custom-scale input{width:96px;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--glass);padding:8px}
 .export-group .toggle{padding:8px 0;background:none;border-top:1px solid var(--line);border-radius:0}
 .export-group .btn{height:48px;min-height:48px;border-radius:16px;font-weight:500;font-size:15px}.export-secondary{display:flex;gap:8px}.export-secondary button{flex:1}
-.cancel{min-height:52px;border:0;border-radius:24px;background:rgba(34,44,40,.86);backdrop-filter:blur(30px);font-size:16px;font-weight:600;color:var(--accent)}
+.cancel{min-height:52px;border:0;border-radius:24px;background:#222c28;font-size:16px;font-weight:600;color:var(--accent)}
 [hidden]{display:none!important}
 @media(max-width:899px){
  header{padding:8px 16px;gap:16px;min-height:64px}.ghost{font-size:14px;padding:0 16px}
@@ -298,7 +299,7 @@ input:checked~.switch{background:var(--accent)}input:checked~.switch:after{trans
 </main>
 <dialog id="exportDialog" aria-labelledby="exportTitle">
   <div class="export-sheet" id="exportSheet">
-    <div class="export-group">
+    <div class="export-group" data-opaque>
       <div class="export-title"><h2 id="exportTitle">Export</h2><small id="pngPx"></small></div>
       <div class="segments" id="formats" role="group" aria-label="Format"><button type="button" data-format="png" aria-pressed="true">PNG</button><button type="button" data-format="svg" aria-pressed="false">SVG</button></div>
       <div class="segments" id="sizes" role="group" aria-label="Size"><button type="button" data-scale="1" aria-pressed="false">1×</button><button type="button" data-scale="4" aria-pressed="false">4×</button><button type="button" data-scale="8" aria-pressed="true">8×</button><button type="button" data-scale="custom" aria-pressed="false">Custom</button></div>
@@ -1025,7 +1026,7 @@ let exportFormat='png', exportBusy=false;
 const exportDialog=$("#exportDialog");
 function exportStatus(message){$("#exportStatus").textContent=message;}
 function openExport(){if(!ready)return;setCompare(false);updateSizeLabel();exportStatus('');exportDialog.showModal();
-  spring('export-sheet',1,v=>{$('#exportSheet').style.transform=`translateY(${40*(1-v)}px)`;$('#exportSheet').style.opacity=v;},0);
+  spring('export-sheet',1,v=>{$('#exportSheet').style.transform=`translateY(${40*(1-v)}px)`;},0);
   const probe=new File([''], 'pixel-art.'+exportFormat,{type:exportFormat==='png'?'image/png':'image/svg+xml'});
   $('#shareExport').hidden=!(navigator.share&&navigator.canShare&&navigator.canShare({files:[probe]}));
 }
