@@ -49,7 +49,7 @@ def images():
     out = {"synthetic": photo_like()}
     for name, f in (
         ("wave", "great-wave-hokusai.jpg"),
-        ("lions", "lions-riviere-1872.jpg"),
+        ("portrait", "../../tests/fixtures/portrait_sample.png"),
     ):
         p = ROOT / "examples" / "src" / f
         if p.exists():
@@ -120,7 +120,7 @@ def test_mono_ramp_matches_python(tmp_path):
     assert diff.sum() <= max(1, int(0.004 * diff.size))
 
 
-def test_palette_lists_are_the_same_in_page_and_package():
+def test_palette_lists_are_the_same_in_page_and_package(tmp_path):
     html = ENGINE.read_text()
     block = html[
         html.index("const PRESETS = {") : html.index(
@@ -141,17 +141,27 @@ def test_palette_lists_are_the_same_in_page_and_package():
         "sepia",
         "mustang",
         "ocean",
+        "film",
+        "night",
         "gameboy",
         "pico8",
     ):
         assert name in js
 
 
+    for name in ("film", "night"):
+        im = images()["synthetic"]
+        jidx, jpal = js_run(im, tmp_path, cells=48, palette=name)
+        expected = pixelate(im, cells=48, palette=name)
+        difference = (colours(jidx, jpal) != colours(expected.idx, expected.palette)).any(2)
+        assert difference.sum() <= max(1, int(0.004 * difference.size)), name
+
+
 def test_new_palettes_are_dark_to_light_ramps():
     from pixel_maker.core import rgb8_to_oklab
     from pixel_maker.palettes import hex_to_rgb
 
-    for name in ("mint", "sunset", "sepia", "mustang", "ocean"):
+    for name in ("mint", "sunset", "sepia", "mustang", "ocean", "film", "night"):
         L = rgb8_to_oklab(np.array([hex_to_rgb(c) for c in PRESETS[name]]))[:, 0]
         assert L[0] < 0.2, name  # starts near black
         assert L[:8].max() > 0.6 or L.max() > 0.85, name

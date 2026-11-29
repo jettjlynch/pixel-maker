@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # Fail before archiving a working build if an input is missing.
-for input in web/index.html web/styles.css web/engine.js web/app.js app/PixelMaker.swift app/Info.plist app/make_icon.py; do
+for input in web/index.html web/styles.css web/engine.js web/sample.js web/app.js app/PixelMaker.swift app/Info.plist app/make_icon.py; do
   [ -s "$input" ] || { echo "Missing build input: $input" >&2; exit 1; }
 done
 APP=dist/PixelMaker.app
@@ -20,7 +20,7 @@ for arch in arm64 x86_64; do
 done
 lipo -create "$BUILD/PixelMaker-arm64" "$BUILD/PixelMaker-x86_64" -output "$APP/Contents/MacOS/PixelMaker"
 cp app/Info.plist "$APP/Contents/Info.plist"
-for asset in index.html styles.css engine.js app.js; do
+for asset in index.html styles.css engine.js sample.js app.js; do
   cp "web/$asset" "$APP/Contents/Resources/$asset"
   cmp "web/$asset" "$APP/Contents/Resources/$asset"
 done

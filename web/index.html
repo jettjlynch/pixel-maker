@@ -35,7 +35,7 @@
         <section
           class="stage"
           id="stage"
-          aria-label="Preview. Arrow keys pan; plus and minus zoom; zero resets."
+          aria-label="Preview."
           tabindex="0"
         >
           <div class="welcome">
@@ -58,7 +58,7 @@
             </button>
             <div class="samples" aria-label="Try a sample">
               <button class="sample" id="sample" type="button" data-sample="0">
-                <canvas aria-hidden="true"></canvas>Try sunset
+                <canvas aria-hidden="true"></canvas>Try Great Wave
               </button>
               <button class="sample" type="button" data-sample="1">
                 <canvas aria-hidden="true"></canvas>Try coastline
@@ -77,23 +77,16 @@
               <canvas id="orig"></canvas>
             </div>
           </div>
+        </section>
+        <div class="original-control">
           <button
-            class="original-pill"
             id="originalBtn"
             type="button"
             aria-label="Hold to show original photo"
+            aria-pressed="false"
           >
-            <span>Original</span>
+            Original
           </button>
-        </section>
-
-        <p class="peek-hint">
-          Hold the image, or hold Space, to see the original.
-        </p>
-        <div class="zoom-bar" role="group" aria-label="Image zoom">
-          <button type="button" data-zoom="1" aria-pressed="true">1x</button
-          ><button type="button" data-zoom="2" aria-pressed="false">2x</button
-          ><button type="button" data-zoom="4" aria-pressed="false">4x</button>
         </div>
       </div>
       <section class="side" id="side" aria-label="Controls">
@@ -111,7 +104,6 @@
               <span>Pixel size</span><b id="cellsV"></b>
             </div>
             <div class="sl" id="slSize">
-              <div class="bubble" id="bubSize"></div>
               <input
                 type="range"
                 id="size"
@@ -129,7 +121,6 @@
             <div class="slim col-control" id="colRow">
               <div class="lab"><span>Colours</span><b id="colorsV"></b></div>
               <div class="sl" id="slCol">
-                <div class="bubble" id="bubCol"></div>
                 <input
                   type="range"
                   id="colors"
@@ -152,20 +143,6 @@
                 role="group"
                 aria-label="Palette"
               ></div>
-            </div>
-            <div class="toggles">
-              <label
-                ><input id="clean" type="checkbox" checked /><span
-                  class="toggle-text"
-                  ><b>Sharp edges</b><small>Keeps outlines crisp</small></span
-                ><i class="switch" aria-hidden="true"></i
-              ></label>
-              <label
-                ><input id="dither" type="checkbox" /><span class="toggle-text"
-                  ><b>Retro texture</b
-                  ><small>Old-game shading between colours</small></span
-                ><i class="switch" aria-hidden="true"></i
-              ></label>
             </div>
           </div>
         </div>
@@ -240,6 +217,7 @@
     <input type="file" id="file" accept="image/*" hidden />
 
     <script src="engine.js"></script>
+    <script src="sample.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

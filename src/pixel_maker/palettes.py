@@ -138,6 +138,10 @@ PRESETS = {
         "#566c86",
         "#333c57",
     ],
+    # Original Film and Night ramps; shared with the offline editor.
+    "film": ["#09171b", "#15393f", "#315849", "#874330", "#bb4f35", "#df7842", "#edac68", "#f3cd91", "#f7e5bc", "#fff5dc"],
+    "night": ["#080d24", "#101c4c", "#192d7d", "#2445b4", "#3766de", "#588dec", "#81b2f2", "#aed3fa", "#d5ebff", "#f2f9ff"],
+
 }
 
 

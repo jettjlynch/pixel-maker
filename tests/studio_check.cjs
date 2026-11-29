@@ -21,7 +21,7 @@ if (!dest) throw Error("Evidence directory required");
   for (const engine of ["chromium", "webkit"]) {
     const browser = await pw[engine].launch();
     try {
-      for (const width of [390, 1280, 1920]) {
+      for (const width of [390, 1280, 1920, 2000]) {
         const page = await browser.newPage({
           viewport: { width, height: width === 390 ? 844 : 800 },
           deviceScaleFactor: 1,
@@ -73,7 +73,7 @@ if (!dest) throw Error("Evidence directory required");
             c.toDataURL(),
           ),
         );
-        assert.equal(new Set(thumbs).size, 10);
+        assert.equal(new Set(thumbs).size, 12);
         await page.locator("#colors").fill("24");
         await page.locator("#colors").dispatchEvent("change");
         await settle();
@@ -92,10 +92,8 @@ if (!dest) throw Error("Evidence directory required");
         await page.click('[data-v="sepia"]');
         await settle();
         assert.equal(await page.evaluate(() => previewKey), cached);
-        await page.check("#dither");
-        await settle();
-        await page.uncheck("#dither");
-        await settle();
+        assert.equal(await page.locator("#clean, #dither").count(), 0);
+        assert.deepEqual(await page.evaluate(() => [st.clean, st.dither]), [true, false]);
         if (width === 390) {
           await page.click("#grabber");
           await settle();
@@ -158,30 +156,21 @@ if (!dest) throw Error("Evidence directory required");
         assert.equal(await page.evaluate(() => compare), false);
         assert.equal(await page.locator("#split").count(), 0);
         assert.equal(await page.locator("#compareBtn").count(), 0);
-        await page.click('[data-zoom="2"]');
-        assert.equal(await page.evaluate(() => zoom), 2);
-        await page.mouse.move(
-          stage.x + stage.width * 0.3,
-          stage.y + stage.height * 0.3,
-        );
+        assert.equal(await page.locator("[data-zoom], .peek-hint, .original-pill, .bubble").count(), 0);
+        assert.equal(await page.locator("#stage #originalBtn").count(), 0);
+        const original = await page.locator("#originalBtn").boundingBox();
+        await page.mouse.move(original.x + original.width / 2, original.y + original.height / 2);
         await page.mouse.down();
-        await page.mouse.move(
-          stage.x + stage.width * 0.3 + 35,
-          stage.y + stage.height * 0.3 + 24,
-          { steps: 5 },
-        );
+        await page.waitForFunction(() => +getComputedStyle(document.querySelector("#origClip")).opacity === 1);
+        assert(await page.evaluate(() => compare));
+        await page.screenshot({path: dest + "/" + engine + "-original-held-" + width + ".png"});
         await page.mouse.up();
-        assert(await page.evaluate(() => panX > 20 && panY > 10));
+        assert.equal(await page.evaluate(() => compare), false);
+        await page.locator("#stage").focus();
+        await page.keyboard.press("+");
+        await page.mouse.move(stage.x + stage.width / 2, stage.y + stage.height / 2);
         await page.mouse.wheel(0, -100);
-        await page.waitForTimeout(80);
-        assert(await page.evaluate(() => zoom > 2));
-        await page.screenshot({
-          path: dest + "/" + engine + "-zoom-" + width + ".png",
-        });
-        await page.click('[data-zoom="1"]');
-        assert(
-          await page.evaluate(() => zoom === 1 && panX === 0 && panY === 0),
-        );
+        assert.equal(await page.evaluate(() => zoom), 1, "desktop zoom removed");
         // Chromium sends actual two-finger touch events through the browser input stack.
         if (engine === "chromium") {
           const session = await page.context().newCDPSession(page),
@@ -210,7 +199,7 @@ if (!dest) throw Error("Evidence directory required");
           assert(await page.evaluate(() => zoom > 1), "pinch zoom");
           await session.detach();
         }
-        await page.click('[data-zoom="1"]');
+        await page.evaluate(() => resetView());
         await page.click("#exportBtn");
         await settle();
         assert(await page.evaluate(() => exportDialog.open));
@@ -359,7 +348,7 @@ if (!dest) throw Error("Evidence directory required");
         const oldToken = await page.evaluate(() => token);
         await page.setInputFiles(
           "#file",
-          root + "/examples/src/cat-mustang-crop.png",
+          root + "/examples/src/great-wave-hokusai.jpg",
         );
         await page.waitForFunction((t) => token > t, oldToken);
         await settle();
@@ -381,7 +370,7 @@ if (!dest) throw Error("Evidence directory required");
           width,
           errors,
           checks:
-            "layout, preview refresh/cache, palettes, toggles, hold-original pointer/keyboard, zoom/pan/wheel, export open/cancel/Escape, custom validation, 8x PNG/SVG decoded pixel parity and transparency, clipboard fallback/stub, share stub, replace photo",
+            "layout, preview refresh/cache, palettes, fixed UI defaults, hold-original pointer/keyboard, touch pinch and desktop zoom removal, export open/cancel/Escape, custom validation, 8x PNG/SVG decoded pixel parity and transparency, clipboard fallback/stub, share stub, replace photo",
         });
         await page.close();
       }

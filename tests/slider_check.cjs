@@ -43,10 +43,10 @@ async function sliders(page, dest, engine, input, strict = true) {
   async function sample(id,caseName,x,phase) {
     const s = await page.evaluate(({id,x,caseName,phase}) => {
       const el=document.getElementById(id), r=el.getBoundingClientRect(), v=+el.value, p=(v-el.min)/(el.max-el.min), thumb=26;
-      const bubble=document.getElementById(id==='size'?'bubSize':'bubCol');
+      const label=document.getElementById(id==='size'?'cellsV':'colorsV');
       const expectedX=Math.max(r.x+thumb/2,Math.min(r.right-thumb/2,x));
       const thumbX=r.x+thumb/2+p*(r.width-thumb);
-      return {id,caseName,phase,t:performance.now(),pointerX:x,thumbX,expectedX,error:thumbX-expectedX,stepPx:(r.width-thumb)/(el.max-el.min)*(+el.step||1),value:v,label:document.getElementById(id==='size'?'cellsV':'colorsV').textContent,requestedLabel:gridOf(st.cells),requestedCells:st.cells,requestedColors:st.colors,renderedCells:res?.W,renderedRows:res?.H,paletteCount:res?.pal.length,bubbleX:parseFloat(bubble.style.left)+bubble.parentElement.getBoundingClientRect().x,bubble: bubble.textContent,fill:el.style.getPropertyValue('--fill'),scroll:[scrollX,scrollY,document.querySelector('.card').scrollTop],bubbleOpacity:+getComputedStyle(bubble).opacity,dragging:el.closest(".sl").classList.contains("drag"),previousOpacity:+(document.getElementById('previous')?.style.opacity||0),quality:typeof renderQuality==='undefined'?'legacy':renderQuality,worker:typeof renderWorker!=='undefined'&&!!renderWorker};
+      return {id,caseName,phase,t:performance.now(),pointerX:x,thumbX,expectedX,error:thumbX-expectedX,stepPx:(r.width-thumb)/(el.max-el.min)*(+el.step||1),value:v,label:document.getElementById(id==='size'?'cellsV':'colorsV').textContent,requestedLabel:gridOf(st.cells),requestedCells:st.cells,requestedColors:st.colors,renderedCells:res?.W,renderedRows:res?.H,paletteCount:res?.pal.length,bubbleCount:document.querySelectorAll('.bubble').length,fill:el.style.getPropertyValue('--fill'),scroll:[scrollX,scrollY,document.querySelector('.card').scrollTop],labelOpacity:+getComputedStyle(label).opacity,dragging:el.closest(".sl").classList.contains("drag"),previousOpacity:+(document.getElementById('previous')?.style.opacity||0),quality:typeof renderQuality==='undefined'?'legacy':renderQuality,worker:typeof renderWorker!=='undefined'&&!!renderWorker};
     },{id,x,caseName,phase});
     samples.push(s); return s;
   }
@@ -68,18 +68,19 @@ async function sliders(page, dest, engine, input, strict = true) {
         if(name==='hold' && i) {
           await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));
           const edge=await sample(id,name,x,'continued-hold');
-          if(strict) assert(edge.bubbleOpacity>.99,'moving a settled bubble must not restart its spring');
+          if(strict) assert(edge.labelOpacity===1,'live label stays visible throughout a held drag');
         }
         if(delay) await page.waitForTimeout(delay);
         await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));
         const s=await sample(id,name,x,'drag');
         if(strict) {
           assert(Math.abs(s.error)<=s.stepPx/2+1.1,`${engine}/${input}/${id}/${name}: thumb error ${s.error}`);
-          assert(Math.abs(s.bubbleX-s.thumbX)<.6,'bubble and thumb geometry');
+          assert.equal(s.bubbleCount,0,'floating bubbles removed');
+          assert.equal(s.labelOpacity,1,'live label remains visible');
           assert.deepEqual(s.scroll,initialScroll,'drag must not scroll');
           assert.equal(s.renderedCells,s.requestedCells,'preview grid follows within one frame');
           assert.equal(s.previousOpacity,0,'preview must not blend old grids');
-          if(name==='hold') {assert(s.bubbleOpacity>.99,'held bubble remains visible');assert(s.dragging,'held gesture remains active');}
+          if(name==='hold') {assert.equal(s.labelOpacity,1,'held label remains visible');assert(s.dragging,'held gesture remains active');}
           assert.equal(s.label,id==='size'?s.requestedLabel:String(s.requestedColors),'label must retain requested value');
         }
         if(name==='slow' && [0,4,8].includes(i)) await page.screenshot({path:`${dest}/${engine}-${input}-${id}-${name}-${i}.png`});
@@ -99,7 +100,7 @@ async function sliders(page, dest, engine, input, strict = true) {
   const values=await page.evaluate(()=>[st.cells,st.colors]);
   await page.click('[data-v="mint"]'); await settle();
   if(strict) assert.deepEqual(await page.evaluate(()=>[st.cells,st.colors]),values,'palette retains sliders');
-  await page.setInputFiles('#file',root+'/examples/src/cat-mustang-crop.png'); await settle();
+  await page.setInputFiles('#file',root+'/examples/src/great-wave-hokusai.jpg'); await settle();
   if(strict) assert.deepEqual(await page.evaluate(()=>[st.cells,st.colors]),values,'photo retains sliders');
   // Native WebKit touch tap is separate from synthetic drag proof.
   if(input==='synthetic-touch') {
@@ -109,7 +110,7 @@ async function sliders(page, dest, engine, input, strict = true) {
   }
   const proof=await page.evaluate(()=>{cancelAnimationFrame(window.proofFrame);return dragProof;});
   proof.samples=samples; proof.engine=engine; proof.input=input;
-  proof.summary={maxFrameMs:Math.max(...proof.frames.map(f=>f.ms)),maxDragFrameMs:Math.max(...proof.frames.filter(f=>f.drag).map(f=>f.ms)),p95FrameMs:proof.frames.map(f=>f.ms).sort((a,b)=>a-b)[Math.floor(proof.frames.length*.95)],maxThumbError:Math.max(...samples.filter(s=>s.phase==='drag').map(s=>Math.abs(s.error))),maxBubbleError:Math.max(...samples.map(s=>Math.abs(s.bubbleX-s.thumbX))),renders:proof.renders.length,acceptedRenders:proof.renders.filter(r=>r.accepted).length};
+  proof.summary={maxFrameMs:Math.max(...proof.frames.map(f=>f.ms)),maxDragFrameMs:Math.max(...proof.frames.filter(f=>f.drag).map(f=>f.ms)),p95FrameMs:proof.frames.map(f=>f.ms).sort((a,b)=>a-b)[Math.floor(proof.frames.length*.95)],maxThumbError:Math.max(...samples.filter(s=>s.phase==='drag').map(s=>Math.abs(s.error))),renders:proof.renders.length,acceptedRenders:proof.renders.filter(r=>r.accepted).length};
   fs.writeFileSync(`${dest}/${engine}-${input}-drag.log`,JSON.stringify(proof,null,2));
   if(cdp) await cdp.detach();
   return proof.summary;
@@ -132,9 +133,10 @@ async function renderRaces(page, dest, engine) {
   const crypto = require('crypto');
   const settle = () => page.waitForFunction(() => ready && !raf && !workerBusy && !pendingRender && appliedToken===token && renderQuality==='full', null, {timeout:60000});
   const oldEngine = require('child_process').execFileSync('git',['show','f4016b7:web/engine.js'],{cwd:root,encoding:'utf8'});
-  assert.equal(fs.readFileSync(root+'/web/engine.js','utf8'),oldEngine,'engine source unchanged');
+  const currentEngine=fs.readFileSync(root+'/web/engine.js','utf8');
+  assert.equal(currentEngine.slice(currentEngine.indexOf('const BAYER')),oldEngine.slice(oldEngine.indexOf('const BAYER')),'processing engine unchanged; only palette definitions added');
   const results=[];
-  for(const [cells,colors,palette,dither] of [[16,2,'auto',false],[64,16,'mint',false],[320,64,'auto',false],[96,32,'pico8',true]]) {
+  for(const [cells,colors,palette,dither] of [[64,16,'auto',false],[16,2,'auto',false],[64,16,'mint',false],[320,64,'auto',false],[96,32,'pico8',true]]) {
     await page.evaluate(o=>{Object.assign(st,o);schedule();},{cells,colors,palette,dither});
     await settle();
     const data=await page.evaluate(code=>{

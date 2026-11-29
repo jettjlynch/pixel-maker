@@ -345,8 +345,7 @@ body:not(.has-photo) #orig {
   z-index: 2;
 }
 .side,
-#orig,
-.bubble {
+#orig {
   transition: none;
 }
 .chip {
@@ -474,10 +473,10 @@ body.shown .side {
   transition: opacity 0.3s var(--ease);
 }
 
-/* slider: 44px touch target, round pill track, soft thumb, value bubble, detent ticks */
+/* slider: 44px touch target, round pill track, soft thumb, inset track, detent ticks */
 .sl {
   position: relative;
-  padding-top: 2px;
+  padding: 2px 12px 0;
 }
 .sl input {
   -webkit-appearance: none;
@@ -567,36 +566,6 @@ body.shown .side {
 .ticks i.hit {
   background: var(--accent);
   transform: scaleY(1.7);
-}
-.bubble {
-  position: absolute;
-  bottom: calc(100% - 4px);
-  left: 0;
-  padding: 5px 10px;
-  border-radius: 10px;
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-  background: rgba(233, 242, 237, 0.96);
-  color: #0a0d0c;
-  opacity: 0;
-  transform: translate(-50%, 6px) scale(0.9);
-  transform-origin: 50% 100%;
-  pointer-events: none;
-  /* The JS spring owns opacity/scale; a second CSS tween trails it. */
-  transition: none;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
-  font-variant-numeric: tabular-nums;
-}
-.dg > .lab b {
-  opacity: 0;
-}
-.lab b {
-  transition: opacity 0.2s;
-}
-.sl.drag .bubble {
-  opacity: 1;
-  transform: translate(-50%, 0) scale(1);
 }
 .ends {
   display: flex;
@@ -855,75 +824,31 @@ body.has-photo .stage {
 .stage.compare #pixelPlane {
   opacity: 0;
 }
-.original-pill {
-  display: none;
-  position: absolute;
-  bottom: 8px;
-  left: 8px;
-  z-index: 4;
-  height: 44px;
-  padding: 8px;
-  border: 0;
-  background: none;
-  color: var(--text);
-  font-size: 12px;
-  touch-action: none;
-}
-.original-pill span {
-  display: flex;
-  align-items: center;
-  height: 28px;
-  padding: 0 12px;
-  border-radius: 999px;
-  background: rgba(10, 13, 12, 0.42);
-  backdrop-filter: blur(14px) saturate(1.4);
-  box-shadow: inset 0 0 0 0.5px #ffffff38;
-  transition:
-    background 0.22s,
-    color 0.22s;
-}
-body.has-photo .original-pill {
-  display: block;
-}
-.stage.compare .original-pill span {
-  background: rgba(255, 255, 255, 0.88);
-  color: var(--bg);
-}
-.zoom-bar {
+.original-control {
   display: none;
   position: absolute;
   bottom: 8px;
   left: 50%;
   transform: translateX(-50%);
-  align-items: center;
-  gap: 4px;
 }
-body.has-photo .zoom-bar {
-  display: flex;
+body.has-photo .original-control {
+  display: block;
 }
-.zoom-bar button {
+.original-control button {
   height: 44px;
-  min-width: 48px;
+  padding: 0 16px;
   border: 0;
   border-radius: 12px;
-  background: transparent;
-  color: var(--dim);
-}
-.zoom-bar button[aria-pressed="true"] {
   background: var(--glass2);
   color: var(--text);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
-.peek-hint {
-  display: none;
-  position: absolute;
-  bottom: 56px;
-  margin: 0;
-  text-align: center;
-  font-size: 13px;
-  color: var(--dim);
-}
-body.has-photo .peek-hint {
-  display: block;
+.original-control button[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.88);
+  color: var(--bg);
 }
 body.has-photo .side {
   width: auto;
@@ -939,7 +864,9 @@ body.has-photo .side {
 .card {
   border: 0;
   background: transparent;
-  padding: 0;
+  /* Keep glyph overhangs and focus rings inside the scrollport. */
+  padding: 8px;
+  margin: -8px;
   gap: 16px;
   overflow-y: auto;
   min-height: 0;
@@ -996,28 +923,30 @@ body.has-photo .side {
 .chip {
   width: auto;
   min-width: 0;
-  padding: 4px;
-  gap: 4px;
+  padding: 0;
+  gap: 0;
   border-radius: 12px;
-  background: none;
+  overflow: hidden;
+  background: var(--glass);
 }
 .chip small {
   font-size: 11px;
   line-height: 16px;
+  padding: 6px 2px;
 }
 .chip canvas {
   display: block;
   width: 100%;
-  height: 40px;
+  height: 60px;
   object-fit: cover;
   image-rendering: pixelated;
-  border-radius: 8px;
+  border-radius: 11px 11px 0 0;
   background: var(--glass);
 }
 .chip[aria-pressed="true"] {
   color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
-  background: none;
+  box-shadow: 0 0 0 1px var(--accent);
+  background: rgba(109, 240, 184, 0.08);
 }
 .palette-group {
   display: flex;
@@ -1205,7 +1134,7 @@ body:has(#exportDialog[open]) .side {
   width: 96px;
   min-height: 44px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 11px 11px 0 0;
   background: var(--glass);
   padding: 8px;
 }
@@ -1256,18 +1185,12 @@ body:has(#exportDialog[open]) .side {
   }
   .workspace {
     height: calc(100% - var(--panel-height, 520px));
-    padding: 8px 16px 48px;
+    padding: 8px 16px 56px;
     width: 100%;
     min-height: 160px;
   }
   body.has-photo .stage {
     border-radius: 12px;
-  }
-  body.has-photo .peek-hint {
-    display: none;
-  }
-  .zoom-bar {
-    bottom: 0;
   }
   body.has-photo .side {
     position: absolute;
@@ -1310,12 +1233,13 @@ body:has(#exportDialog[open]) .side {
     gap: 8px;
   }
   .palette-group .chips {
-    max-height: 136px;
+    max-height: 168px;
     overflow-y: auto;
-    grid-auto-rows: 64px;
+    grid-auto-rows: 78px;
+    padding: 2px;
   }
   .chip canvas {
-    height: 32px;
+    height: 48px;
   }
   .chips {
     grid-template-columns: repeat(3, minmax(0, 1fr));

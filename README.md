@@ -1,6 +1,6 @@
 # Pixel Maker
 
-![Pixel Maker on Mac with a photo loaded](examples/app.png)
+![Pixel Maker with The Great Wave loaded](examples/app.png)
 
 Turn photos into pixel art in your browser, on your Mac, or from Python.
 
@@ -44,7 +44,7 @@ OKLab sampling chooses a representative colour for each cell. Shared tone bands 
 | Folder | Purpose |
 | --- | --- |
 | `src/pixel_maker/` | Python library and command-line entry points |
-| `web/` | Offline editor: `index.html` markup, `styles.css`, `engine.js` processing, `app.js` controls |
+| `web/` | Offline editor: `index.html` markup, `styles.css`, `engine.js` processing, `sample.js` bundled Great Wave, `app.js` controls |
 | `app/` | Swift WebKit wrapper, bundle metadata, icon generator and build script |
 | `tests/` | Python regressions, JavaScript parity and browser interaction checks |
 | `examples/` | Example renders, source images and the README screenshot |
@@ -53,7 +53,7 @@ OKLab sampling chooses a representative colour for each cell. Shared tone bands 
 
 Python stages live in `sampling.py`, `quantize.py` and `cleanup.py`. `colour.py` handles colour-space conversions; `result.py` and `svg.py` render outputs. `core.py` connects the stages. `palettes.py` holds preset colours, and `cli.py` handles command-line options.
 
-The browser loads classic scripts so local files work without a server. `engine.js` supplies the same functions to a Blob worker; the main thread provides a fallback. The Mac build bundles all four web files. Pages publishes that same folder.
+The browser loads classic scripts so local files work without a server. `engine.js` supplies the same functions to a Blob worker; the main thread provides a fallback. The Mac build bundles all five web files. Pages publishes that same folder.
 
 ## Development and checks
 
@@ -82,9 +82,4 @@ The browser suite covers controls, gestures, exports and decoded output pixels. 
 
 ## Credits
 
-The example cat photo is by Jett Lynch, licensed under MIT with this repository.
-
-The paintings are public domain. Wikimedia Commons scan references:
-
-- [The Great Wave off Kanagawa, after Hokusai](https://commons.wikimedia.org/wiki/File:The_Great_Wave_off_Kanagawa.jpg): a modern recut copy. The 4,335 × 2,990 scan scales to the bundled 1,800 × 1,241 image; exact scan provenance is not verified.
-- [Daniel in the Lions' Den, Briton Rivière, 1872](https://commons.wikimedia.org/wiki/File:Daniel_in_the_Lions%27_Den,_by_Briton_Rivi%C3%A8re.jpg): the scan and bundled image are both 1,600 × 1,006; exact scan provenance is not verified.
+The Great Wave off Kanagawa, after Hokusai, is public domain. The bundled image is a modern recut copy, referenced from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:The_Great_Wave_off_Kanagawa.jpg). The 4,335 × 2,990 scan scales to the bundled 1,800 × 1,241 image; exact scan provenance is not verified.

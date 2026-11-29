@@ -13,6 +13,8 @@ const PAL_NAMES = {
   sepia: "Sepia",
   mustang: "Mustang",
   ocean: "Ocean",
+  film: "Film",
+  night: "Night",
 };
 const st = {
   cells: 64,
@@ -100,7 +102,6 @@ const activeSliders = new Set();
 function premiumSlider(o) {
   const el = $(o.input),
     wrap = el.closest(".sl"),
-    bub = $(o.bubble),
     tk = $(o.ticks),
     min = +el.min,
     max = +el.max,
@@ -120,40 +121,16 @@ function premiumSlider(o) {
       "--fill",
       `calc(${pct(v) * 100}% + ${(0.5 - pct(v)) * THUMB}px)`,
     );
-    bub.style.left = THUMB / 2 + pct(v) * (el.clientWidth - THUMB) + "px";
-    bub.textContent = o.bubbleText(v);
     ticks.forEach((t, i) => t.classList.toggle("hit", o.stops[i] === last));
   };
   const show = () => {
-    spring(
-      bub,
-      1,
-      (v) => {
-        bub.style.opacity = v;
-        bub.style.transform = `translate(-50%,${6 * (1 - v)}px) scale(${0.94 + 0.06 * v})`;
-      },
-      Number(bub.style.opacity) || 0,
-    );
     wrap.classList.add("drag");
-    wrap.parentElement.classList.add("dg");
     clearTimeout(hideT);
   };
   const hide = () => {
     if (activeSliders.has(el)) return;
     clearTimeout(hideT);
-    hideT = setTimeout(() => {
-      spring(
-        bub,
-        0,
-        (v) => {
-          bub.style.opacity = v;
-          bub.style.transform = `translate(-50%,${6 * (1 - v)}px) scale(${0.94 + 0.06 * v})`;
-        },
-        Number(bub.style.opacity) || 0,
-      );
-      wrap.classList.remove("drag");
-      wrap.parentElement.classList.remove("dg");
-    }, 450);
+    hideT = setTimeout(() => wrap.classList.remove("drag"), 450);
   };
   el.addEventListener("input", () => {
     let v = +el.value;
@@ -220,13 +197,11 @@ function premiumSlider(o) {
 const sizeEl = $("#size");
 premiumSlider({
   input: "#size",
-  bubble: "#bubSize",
   ticks: "#tkSize",
   magnet: 1.3,
   stops: [16, 24, 32, 48, 64, 96, 128, 160, 240, 320].map(
     (c) => 100 * (Math.log(c / 16) / Math.log(20)),
   ),
-  bubbleText: (v) => gridOf(cellsOf(v)),
   onInput: (v) => {
     st.cells = cellsOf(v);
     $("#cellsV").textContent = gridOf(st.cells);
@@ -235,11 +210,9 @@ premiumSlider({
 });
 premiumSlider({
   input: "#colors",
-  bubble: "#bubCol",
   ticks: "#tkCol",
   magnet: 0.8,
   stops: [4, 8, 16, 32, 64],
-  bubbleText: (v) => v + " colours",
   onInput: (v) => {
     st.colors = v;
     $("#colorsV").textContent = v;
@@ -250,11 +223,6 @@ st.cells = cellsOf(+sizeEl.value);
 $("#cellsV").textContent = gridOf(st.cells);
 $("#colorsV").textContent = st.colors;
 
-for (const key of ["clean", "dither"])
-  $("#" + key).addEventListener("change", (e) => {
-    st[key] = e.target.checked;
-    schedule();
-  });
 /* ---- cached photo previews; regenerate only after committed control changes ---- */
 const chipBox = $("#palChips");
 function setPalette(k) {
@@ -666,9 +634,8 @@ function makeSample(kind = 0) {
     x.fillRect((i * 193) % 800, (i * 71) % 180, 2, 2);
   return c;
 }
-document.querySelectorAll("[data-sample]").forEach((button) => {
-  const image = makeSample(+button.dataset.sample),
-    c = button.querySelector("canvas");
+function prepareSample(button, image) {
+  const c = button.querySelector("canvas");
   c.width = 240;
   c.height = 120;
   c.getContext("2d").drawImage(image, 0, 0, 240, 120);
@@ -677,23 +644,32 @@ document.querySelectorAll("[data-sample]").forEach((button) => {
     autoTone();
     show();
   };
+}
+document.querySelectorAll('[data-sample]:not([data-sample="0"])').forEach((button) => {
+  prepareSample(button, makeSample(+button.dataset.sample));
 });
-// Compute the demonstration once using the actual engine; only opacity animates.
-{
-  const image = makeSample(),
-    photo = $("#demoPhoto"),
-    pixel = $("#demoPixel");
-  photo.width = 800;
-  photo.height = 600;
+// A data URL keeps the bundled sample canvas-readable even on file:// pages.
+const waveImage = new Image();
+$("#sample").disabled = true;
+waveImage.onload = () => {
+  const image = loadCanvasFrom(waveImage, waveImage.naturalWidth, waveImage.naturalHeight);
+  prepareSample($("#sample"), image);
+  $("#sample").disabled = false;
+  const photo = $("#demoPhoto"), pixel = $("#demoPixel");
+  photo.width = image.width;
+  photo.height = image.height;
   photo.getContext("2d").drawImage(image, 0, 0);
+  // Loading a photo can finish first; the welcome preview must not replace it.
+  const saved = { src, srcCanvas, cache };
   setSource(image);
   const example = pixelate({ ...st, cells: 48, colors: 8 });
   pixel.width = example.W;
   pixel.height = example.H;
   pixel.getContext("2d").putImageData(toImageData(example, 1), 0, 0);
-  src = null;
-  cache = { key: "", grid: null };
-}
+  ({ src, srcCanvas, cache } = saved);
+};
+waveImage.onerror = () => toast("Could not load the sample. Choose a photo instead.");
+waveImage.src = GREAT_WAVE_SOURCE;
 
 /* Image tools: one transform for both layers; clipping stays in screen space. */
 let zoom = 1,
@@ -714,11 +690,6 @@ function view() {
   for (const id of ["pixelPlane", "photoPlane"])
     $("#" + id).style.transform =
       `translate(${panX}px,${panY}px) scale(${zoom})`;
-  document
-    .querySelectorAll("[data-zoom]")
-    .forEach((b) =>
-      b.setAttribute("aria-pressed", Math.abs(+b.dataset.zoom - zoom) < 0.02),
-    );
 }
 function setZoom(z, x = 0, y = 0) {
   const next = Math.max(1, Math.min(8, z)),
@@ -739,6 +710,7 @@ function resetView() {
 function setCompare(v) {
   compare = v;
   stage.classList.toggle("compare", v);
+  originalBtn.setAttribute("aria-pressed", String(v));
 }
 const originalBtn = $("#originalBtn");
 originalBtn.addEventListener("keydown", (e) => {
@@ -754,23 +726,16 @@ originalBtn.addEventListener("keyup", (e) => {
   }
 });
 originalBtn.addEventListener("blur", () => setCompare(false));
-document
-  .querySelectorAll("[data-zoom]")
-  .forEach((b) => (b.onclick = () => setZoom(+b.dataset.zoom)));
-stage.addEventListener(
-  "wheel",
-  (e) => {
-    if (!ready) return;
-    e.preventDefault();
-    const r = stage.getBoundingClientRect();
-    setZoom(
-      zoom * Math.exp(-e.deltaY * 0.002),
-      e.clientX - r.left - r.width / 2,
-      e.clientY - r.top - r.height / 2,
-    );
-  },
-  { passive: false },
-);
+originalBtn.addEventListener("pointerdown", (e) => {
+  if (!ready || !e.isPrimary || e.button !== 0) return;
+  e.preventDefault();
+  originalBtn.focus({ preventScroll: true });
+  originalBtn.setPointerCapture(e.pointerId);
+  setCompare(true);
+});
+for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
+  originalBtn.addEventListener(event, () => setCompare(false));
+originalBtn.addEventListener("contextmenu", (e) => e.preventDefault());
 stage.addEventListener("pointerdown", (e) => {
   if (!ready || e.button > 0) return;
   setCompare(true);
@@ -812,24 +777,6 @@ for (const e of ["pointerup", "pointercancel", "lostpointercapture"])
     if (!pointers.size) setCompare(false);
   });
 stage.addEventListener("contextmenu", (e) => e.preventDefault());
-stage.addEventListener("keydown", (e) => {
-  if (!ready || e.target !== stage) return;
-  const arrows = {
-    ArrowLeft: [32, 0],
-    ArrowRight: [-32, 0],
-    ArrowUp: [0, 32],
-    ArrowDown: [0, -32],
-  };
-  if (arrows[e.key]) {
-    e.preventDefault();
-    panX += arrows[e.key][0];
-    panY += arrows[e.key][1];
-    view();
-  } else if (["+", "=", "-", "0"].includes(e.key)) {
-    e.preventDefault();
-    setZoom(e.key === "0" ? 1 : zoom * (e.key === "-" ? 0.8 : 1.25));
-  }
-});
 let spaceCompare = null;
 window.addEventListener("keydown", (e) => {
   if (
@@ -961,7 +908,7 @@ window.addEventListener("resize", () => {
 side.addEventListener("focusin", (e) => {
   if (
     !sheetOpen &&
-    e.target.closest(".sliders,.col-control,.toggles,.export-options")
+    e.target.closest(".sliders,.col-control,.export-options")
   )
     settleSheet(true);
 });
@@ -983,7 +930,7 @@ function queuePreviews() {
   // The change event covers accessibility tools that set a value directly.
   if (!activeSliders.size) schedule();
 }
-for (const id of ["size", "colors", "clean", "dither"])
+for (const id of ["size", "colors"])
   $("#" + id).addEventListener("change", queuePreviews);
 
 /* export. Inside the Mac app the native save panel takes over (window.webkit bridge); in a browser it is a normal download. */

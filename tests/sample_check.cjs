@@ -1,0 +1,35 @@
+// Verify the shared offline welcome sample and editor against the source image.
+const pw = require(process.env.PLAYWRIGHT_PATH || 'playwright');
+const fs = require('fs'), path = require('path'), assert = require('assert'), crypto = require('crypto');
+const root = path.resolve(__dirname, '..'), dest = process.argv[2];
+fs.mkdirSync(dest, {recursive:true});
+const source = fs.readFileSync(root + '/examples/src/great-wave-hokusai.jpg');
+const asset = fs.readFileSync(root + '/web/sample.js', 'utf8');
+const embedded = Buffer.from(asset.match(/base64,([^"\n]+)/)[1], 'base64');
+assert.deepEqual(embedded, source, 'bundled sample is exactly the supplied Great Wave');
+(async()=>{
+  for(const engine of ['chromium','webkit']) {
+    const browser = await pw[engine].launch();
+    try {
+      for(const width of [390,1280,1920,2000]) {
+        const page = await browser.newPage({viewport:{width,height:width===390?844:1000}});
+        const errors=[];page.on('pageerror',e=>errors.push(e.message));
+        await page.goto('file://'+root+'/web/index.html');
+        await page.waitForFunction(()=>!document.querySelector('#sample').disabled && document.querySelector('#demoPixel').width>1);
+        assert.equal(await page.evaluate(()=>document.body.classList.contains('has-photo')),false,'preserve welcome screen');
+        assert.equal(await page.locator('#sample').innerText(),'Try Great Wave');
+        assert.equal(await page.getByText('Try sunset',{exact:true}).count(),0);
+        await page.screenshot({path:`${dest}/${engine}-${width}-welcome.png`});
+        await page.click('#sample');
+        const settle=()=>page.waitForFunction(()=>ready&&!workerBusy&&!pendingRender&&appliedToken===token);
+        await settle();await page.waitForTimeout(600);
+        const sample=await page.evaluate(()=>JSON.stringify({W:res.W,H:res.H,idx:Array.from(res.idx),pal:res.pal}));
+        await page.screenshot({path:`${dest}/${engine}-${width}-great-wave.png`});
+        await page.setInputFiles('#file',root+'/examples/src/great-wave-hokusai.jpg');await settle();
+        assert.equal(await page.evaluate(()=>JSON.stringify({W:res.W,H:res.H,idx:Array.from(res.idx),pal:res.pal})),sample,'sample matches opening original file');
+        assert.deepEqual(errors,[]);await page.close();
+      }
+    } finally {await browser.close();}
+  }
+  console.log('PASS: Great Wave source SHA256 '+crypto.createHash('sha256').update(source).digest('hex')+'; eight offline welcome/editor sample checks.');
+})().catch(e=>{console.error(e);process.exitCode=1});
