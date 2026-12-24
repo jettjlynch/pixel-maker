@@ -1081,6 +1081,14 @@ body:has(#exportDialog[open]) .side {
   margin: 0;
   text-align: center;
 }
+.export-warning {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(255, 196, 92, 0.14);
+  color: var(--text);
+  font-size: 13px;
+}
 .segments {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1100,6 +1108,10 @@ body:has(#exportDialog[open]) .side {
   font-size: 14px;
   color: var(--dim);
   padding: 0 8px;
+}
+.segments button:disabled {
+  opacity: 0.35;
+  cursor: default;
 }
 .segments button[aria-pressed="true"] {
   background: #2b3733;

@@ -260,11 +260,7 @@ function setStyle(style) {
   $("#styleV").textContent = bricks ? "Bricks" : "Pixels";
   setPressed("#styleChips", (b) => b.dataset.style === style);
   $("#vibranceRow").hidden = !bricks;
-  // Bricks are photographic, so they export as PNG only and have their own sizes.
-  if (bricks) {
-    exportFormat = "png";
-    setPressed("#formats", (b) => b.dataset.format === "png");
-  }
+  // Bricks export as PNG only and have their own sizes.
   $("#formats").hidden = $("#sizes").hidden = bricks;
   $("#brickSizes").hidden = !bricks;
   $("#customRow").hidden =
@@ -648,7 +644,7 @@ function updateStylePreviews(r) {
   const sample = {
     W: 4,
     H: 3,
-    pal: r.pal,
+    pal: r.pal.slice(0, 12),
     idx: Int16Array.from({ length: 12 }, (_, i) => i % r.pal.length),
   };
   const pixels = $("#styleChips [data-style='pixels'] canvas");
@@ -668,7 +664,7 @@ Bricks.load()
 function updateSizeLabel() {
   if (!res) return;
   const bricks = st.style === "bricks",
-    scale = bricks ? brickSize : exportScale;
+    scale = bricks ? updateBrickSizes() : exportScale;
   $("#pngPx").textContent = res.W * scale + " × " + res.H * scale + " px";
   $("#exportHint").textContent =
     "Each " +
@@ -677,7 +673,31 @@ function updateSizeLabel() {
     " × " +
     scale +
     (bricks ? " pixels." : " block.");
-  $("#saveExport").textContent = "Save " + exportFormat.toUpperCase();
+  $("#saveExport").textContent = "Save " + chosenFormat().toUpperCase();
+  $("#exportWarning").hidden =
+    !bricks || brickPixels(scale) < LARGE_BRICK_PIXELS;
+}
+// Offer only the sizes that fit, and use the largest one up to the chosen size.
+function updateBrickSizes() {
+  const buttons = [...$("#brickSizes").querySelectorAll("button")],
+    tooLarge = buttons.filter(
+      (b) => brickPixels(b.dataset.size) > brickLimit(),
+    );
+  buttons.forEach((b) => (b.disabled = tooLarge.includes(b)));
+  const names = tooLarge.map((b) => b.textContent.trim());
+  $("#brickLimit").textContent = names.length
+    ? `${new Intl.ListFormat("en-GB").format(names)} ${names.length > 1 ? "are" : "is"} too large ` +
+      `for a ${res.W} × ${res.H} grid${coarsePointer.matches ? " on this device" : ""}.`
+    : "";
+  $("#brickLimit").hidden = !names.length;
+  const size = Math.max(
+    +buttons[0].dataset.size,
+    ...buttons
+      .filter((b) => !b.disabled && b.dataset.size <= brickSize)
+      .map((b) => +b.dataset.size),
+  );
+  setPressed("#brickSizes", (b) => +b.dataset.size === size);
+  return size;
 }
 window.addEventListener("resize", () => {
   frame.w = 0;
@@ -1079,9 +1099,17 @@ function save(blob, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 // Brick exports are streamed, so they can exceed the canvas limit used for pixels.
-const MAX_BRICK_PIXELS = 800000000;
+// Phones and tablets stop at 200 megapixels, about the largest photo a phone takes.
+const LARGE_BRICK_PIXELS = 200000000,
+  MAX_BRICK_PIXELS = 800000000,
+  coarsePointer = matchMedia("(pointer: coarse)");
+const brickLimit = () =>
+  coarsePointer.matches ? LARGE_BRICK_PIXELS : MAX_BRICK_PIXELS;
+const brickPixels = (size) => res.W * size * res.H * size;
 let exportFormat = "png",
-  exportBusy = false;
+  exportBusy = false,
+  exportAbort = null;
+const chosenFormat = () => (st.style === "bricks" ? "png" : exportFormat);
 const exportDialog = $("#exportDialog");
 function exportStatus(message) {
   $("#exportStatus").textContent = message;
@@ -1100,8 +1128,8 @@ function openExport() {
     },
     0,
   );
-  const probe = new File([""], "pixel-art." + exportFormat, {
-    type: exportFormat === "png" ? "image/png" : "image/svg+xml",
+  const probe = new File([""], "pixel-art." + chosenFormat(), {
+    type: chosenFormat() === "png" ? "image/png" : "image/svg+xml",
   });
   $("#shareExport").hidden = !(
     navigator.share &&
@@ -1110,6 +1138,7 @@ function openExport() {
   );
 }
 function closeExport() {
+  exportAbort?.abort(); // Nothing should download after the dialog closes.
   exportDialog.close();
   springs.delete("export-sheet");
   $("#exportBtn").focus();
@@ -1192,7 +1221,7 @@ function exportResult(transparent) {
   for (let i = 0; i < idx.length; i++) if (mask[i]) idx[i] = -1;
   return { ...r, idx };
 }
-async function exportBlob(format = exportFormat) {
+async function exportBlob(format = chosenFormat(), signal) {
   if (!src) throw Error("Choose a photo first.");
   const start = performance.now();
   while (
@@ -1210,11 +1239,13 @@ async function exportBlob(format = exportFormat) {
   const r = exportResult($("#transparent").checked),
     scale = exportScale;
   if (st.style === "bricks") {
-    if (r.W * brickSize * r.H * brickSize > MAX_BRICK_PIXELS)
-      throw Error("That image is too large. Choose a smaller size.");
+    const size = updateBrickSizes();
+    if (brickPixels(size) > brickLimit())
+      throw Error("That image is too large. Choose a chunkier pixel size.");
     return Bricks.png(r, {
       vibrance: st.vibrance,
-      size: brickSize,
+      size,
+      signal,
       onProgress: (done) =>
         exportStatus("Rendering bricks… " + Math.floor(done * 100) + "%"),
     });
@@ -1241,6 +1272,8 @@ async function exportBlob(format = exportFormat) {
 async function exportAction(action) {
   if (exportBusy) return;
   exportBusy = true;
+  exportAbort = new AbortController();
+  const { signal } = exportAbort;
   const buttons = ["saveExport", "copyExport", "shareExport"];
   buttons.forEach((id) => ($("#" + id).disabled = true));
   try {
@@ -1251,8 +1284,8 @@ async function exportAction(action) {
       exportStatus("Copy is unavailable here. Use Save to download the image.");
       return;
     }
-    const format = action === "copy" ? "png" : exportFormat;
-    const blobPromise = exportBlob(format),
+    const format = action === "copy" ? "png" : chosenFormat();
+    const blobPromise = exportBlob(format, signal),
       name = "pixel-art-" + res.W + "x" + res.H + "." + format;
     if (action === "copy") {
       await navigator.clipboard.write([
@@ -1263,6 +1296,7 @@ async function exportAction(action) {
       const file = new File([await blobPromise], name, {
         type: format === "png" ? "image/png" : "image/svg+xml",
       });
+      if (signal.aborted) return;
       if (!navigator.canShare?.({ files: [file] })) {
         exportStatus("Sharing is unavailable here. Use Save instead.");
         return;
@@ -1270,11 +1304,13 @@ async function exportAction(action) {
       await navigator.share({ files: [file] });
       exportStatus("Share sheet opened.");
     } else {
-      save(await blobPromise, name);
+      const blob = await blobPromise;
+      if (signal.aborted) return;
+      save(blob, name);
       exportStatus("Image ready to save.");
     }
   } catch (e) {
-    if (e.name !== "AbortError")
+    if (!signal.aborted && e.name !== "AbortError")
       exportStatus(
         action === "copy"
           ? "Could not copy the image. Use Save instead."

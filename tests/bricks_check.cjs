@@ -404,21 +404,94 @@ function rssTree(pid) {
           "the full export streams instead of filling memory",
         );
       }
-      // The finest grid at Full would be about 18 gigapixels.
-      await page.locator("#cancelExport").click();
-      await page.evaluate(() => {
-        st.cells = 320;
-        schedule();
-      });
-      await settle(page);
-      await page.locator("#exportBtn").click();
-      await page.locator("#brickSizes button", { hasText: "Full" }).click();
+      // Closing the dialog stops a running export, and the next one still works.
+      const size = (name) =>
+        page.locator("#brickSizes button", { hasText: name });
+      let late = 0;
+      const countDownload = () => late++;
+      page.on("download", countDownload);
+      await size("Full").click();
+      assert(await page.locator("#exportWarning").isVisible());
+      await page.screenshot({ path: `${dest}/${engine}-export-warning.png` });
       await page.locator("#saveExport").click();
       await page.waitForFunction(() =>
-        document
-          .querySelector("#exportStatus")
-          .textContent.includes("too large"),
+        /[1-9]%/.test(document.querySelector("#exportStatus").textContent),
       );
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(() => !exportDialog.open && !exportBusy);
+      await page.waitForTimeout(500);
+      assert.equal(late, 0, "nothing downloads after the dialog closes");
+      page.off("download", countDownload);
+      await page.locator("#exportBtn").click();
+      assert.equal(await page.locator("#exportStatus").innerText(), "");
+      await exportAs("Small");
+      assert(await page.locator("#exportWarning").isHidden());
+      await page.locator("#cancelExport").click();
+
+      // Sizes over the limit are turned off and explained before Save.
+      await page.setInputFiles(
+        "#file",
+        root + "/tests/fixtures/portrait_sample.png",
+      );
+      await settle(page);
+      await page.evaluate(() => (brickSize = 512));
+      await page.locator("#exportBtn").click();
+      assert(await size("Full").isDisabled());
+      assert.equal(await size("Large").getAttribute("aria-pressed"), "true");
+      assert.match(
+        await page.locator("#brickLimit").innerText(),
+        /^Full is too large for a 64 × \d+ grid\.$/,
+      );
+      await page.locator("#cancelExport").click();
+
+      // Leaving Bricks brings back the format chosen for pixels.
+      await page.evaluate(() => setStyle("pixels"));
+      await settle(page);
+      await page.locator("#exportBtn").click();
+      await page.locator('[data-format="svg"]').click();
+      await page.locator("#cancelExport").click();
+      for (const [style, label] of [
+        ["bricks", "Save PNG"],
+        ["pixels", "Save SVG"],
+      ]) {
+        await page.evaluate((s) => setStyle(s), style);
+        await settle(page);
+        assert.equal(await page.locator("#saveExport").textContent(), label);
+      }
+
+      // A phone has a lower limit, even at the finest grid.
+      const phone = await browser.newPage({
+        viewport: { width: 390, height: 844 },
+        hasTouch: true,
+        isMobile: true,
+        reducedMotion: "reduce",
+      });
+      await phone.goto("file://" + root + "/web/index.html");
+      await phone.setInputFiles(
+        "#file",
+        root + "/tests/fixtures/portrait_sample.png",
+      );
+      await settle(phone);
+      await phone.evaluate(() => {
+        st.cells = 320;
+        setStyle("bricks");
+      });
+      await settle(phone);
+      await phone.locator("#exportBtn").click();
+      assert.deepEqual(
+        await phone.evaluate(() =>
+          [...document.querySelectorAll("#brickSizes button")].map(
+            (b) => b.disabled,
+          ),
+        ),
+        [false, true, true, true],
+      );
+      assert.match(
+        await phone.locator("#brickLimit").innerText(),
+        /^Medium, Large and Full are too large .* on this device\.$/,
+      );
+      await phone.screenshot({ path: `${dest}/${engine}-390-export.png` });
+      await phone.close();
       reports.push(report);
       assert.deepEqual(errors, []);
     } finally {
@@ -428,7 +501,7 @@ function rssTree(pid) {
   }
   fs.writeFileSync(dest + "/checks.json", JSON.stringify(reports, null, 2));
   console.log(
-    "PASS: material reference, 12 palettes, unchanged Pixels, vibrance, PNG alpha/boundaries, 4 widths, export sizes and limit.",
+    "PASS: material reference, 12 palettes, unchanged Pixels, vibrance, PNG alpha/boundaries, 4 widths, export sizes, limits and cancel, format memory.",
   );
   console.log(JSON.stringify(reports));
 })().catch((e) => {

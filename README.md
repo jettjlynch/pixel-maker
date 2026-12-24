@@ -21,7 +21,9 @@ Bricks export as PNG in four sizes:
 | Large | 128 | 8,192 × 5,632 |
 | Full | 512 | 32,768 × 22,528 |
 
-Full is meant for large prints: that example is about 100 MB. Bricks work in the web and Mac apps, not on the command line, and need a browser with [`CompressionStream`](https://developer.mozilla.org/en-US/docs/Web/API/CompressionStream).
+Full is meant for large prints: that example is about 100 MB. The limit is 800 megapixels, or 200 on phones and tablets. The Export dialog turns off any size above it, so at 64 columns Full fits wide photos but not 4:3, square or portrait ones. Close the dialog to cancel an export.
+
+Bricks work in the web and Mac apps, not on the command line. Exporting them needs [`CompressionStream`](https://developer.mozilla.org/en-US/docs/Web/API/CompressionStream) and works in Safari 16.4, Chrome 100, Firefox 113 or later. The Mac app uses the system's WebKit; exporting Bricks from it on macOS 12 is untested.
 
 ## Try it live
 

@@ -103,19 +103,22 @@ const Bricks = (() => {
   }
 
   /* ---- preview ---- */
-  let cached = null;
-  function previewTiles(palette, vibrance, size) {
-    const key = JSON.stringify([palette, vibrance, size]);
-    if (cached?.key !== key)
-      cached = { key, tiles: palette.map((c) => tile(c, vibrance, size)) };
-    return cached.tiles;
+  const tileSets = new WeakMap(); // The latest tiles for each preview canvas.
+  function previewTiles(canvas, palette, vibrance, size) {
+    const key = JSON.stringify([palette, vibrance, size]),
+      current = tileSets.get(canvas);
+    if (current?.key === key) return current.tiles;
+    current?.tiles.forEach(releaseCanvas);
+    const tiles = palette.map((c) => tile(c, vibrance, size));
+    tileSets.set(canvas, { key, tiles });
+    return tiles;
   }
   function paint(canvas, result, vibrance = 0) {
     if (!maps) return;
     const { W, H, idx, pal } = result;
     // Four samples per displayed pixel keep the stud edges clean when zoomed.
     const size = clamp(Math.ceil(canvas.width / W) * 4, 16, MATERIAL_SIZE),
-      tiles = previewTiles(pal, vibrance, size),
+      tiles = previewTiles(canvas, pal, vibrance, size),
       ctx = canvas.getContext("2d");
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.imageSmoothingEnabled = true;
@@ -180,7 +183,7 @@ const Bricks = (() => {
   }
   async function png(
     result,
-    { vibrance = 0, size = MATERIAL_SIZE, onProgress = () => {} } = {},
+    { vibrance = 0, size = MATERIAL_SIZE, onProgress = () => {}, signal } = {},
   ) {
     if (typeof CompressionStream !== "function")
       throw Error("Bricks export needs a newer browser. Update and try again.");
@@ -215,6 +218,7 @@ const Bricks = (() => {
     collecting.catch(() => {}); // Reported by the await below.
     try {
       for (let y = 0; y < height; y++) {
+        signal?.throwIfAborted();
         const row = new Uint8Array(width * 4 + 1),
           cells = Math.floor(y / size) * W,
           start = (y % size) * stride;
