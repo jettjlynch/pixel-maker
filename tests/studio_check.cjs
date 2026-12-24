@@ -9,14 +9,29 @@ if (!dest) throw Error("Evidence directory required");
 (async () => {
   const reports = [];
   const { sliders, renderRaces } = require("./slider_check.cjs");
-  for (const [engine, input] of [["chromium", "mouse"], ["chromium", "cdp-touch"], ["webkit", "mouse"], ["webkit", "synthetic-touch"]]) {
+  for (const [engine, input] of [
+    ["chromium", "mouse"],
+    ["chromium", "cdp-touch"],
+    ["webkit", "mouse"],
+    ["webkit", "synthetic-touch"],
+  ]) {
     const browser = await pw[engine].launch();
     try {
-      const page = await browser.newPage({viewport:{width:390,height:844},hasTouch:input!=="mouse",isMobile:input!=="mouse"});
+      const page = await browser.newPage({
+        viewport: { width: 390, height: 844 },
+        hasTouch: input !== "mouse",
+        isMobile: input !== "mouse",
+      });
       await page.goto("file://" + root + "/web/index.html");
-      reports.push({ engine, input, sliders: await sliders(page, dest, engine, input) });
+      reports.push({
+        engine,
+        input,
+        sliders: await sliders(page, dest, engine, input),
+      });
       if (input === "mouse") await renderRaces(page, dest, engine);
-    } finally { await browser.close(); }
+    } finally {
+      await browser.close();
+    }
   }
   for (const engine of ["chromium", "webkit"]) {
     const browser = await pw[engine].launch();
@@ -93,7 +108,10 @@ if (!dest) throw Error("Evidence directory required");
         await settle();
         assert.equal(await page.evaluate(() => previewKey), cached);
         assert.equal(await page.locator("#clean, #dither").count(), 0);
-        assert.deepEqual(await page.evaluate(() => [st.clean, st.dither]), [true, false]);
+        assert.deepEqual(await page.evaluate(() => [st.clean, st.dither]), [
+          true,
+          false,
+        ]);
         if (width === 390) {
           await page.click("#grabber");
           await settle();
@@ -121,9 +139,12 @@ if (!dest) throw Error("Evidence directory required");
         );
         await page.mouse.down();
         assert(await page.evaluate(() => compare));
-        await page.waitForFunction(() =>
-          +getComputedStyle(document.querySelector("#origClip")).opacity === 1 &&
-          +getComputedStyle(document.querySelector("#pixelPlane")).opacity === 0,
+        await page.waitForFunction(
+          () =>
+            +getComputedStyle(document.querySelector("#origClip")).opacity ===
+              1 &&
+            +getComputedStyle(document.querySelector("#pixelPlane")).opacity ===
+              0,
         );
         assert.equal(
           await page.evaluate(
@@ -156,21 +177,42 @@ if (!dest) throw Error("Evidence directory required");
         assert.equal(await page.evaluate(() => compare), false);
         assert.equal(await page.locator("#split").count(), 0);
         assert.equal(await page.locator("#compareBtn").count(), 0);
-        assert.equal(await page.locator("[data-zoom], .peek-hint, .original-pill, .bubble").count(), 0);
+        assert.equal(
+          await page
+            .locator("[data-zoom], .peek-hint, .original-pill, .bubble")
+            .count(),
+          0,
+        );
         assert.equal(await page.locator("#stage #originalBtn").count(), 0);
         const original = await page.locator("#originalBtn").boundingBox();
-        await page.mouse.move(original.x + original.width / 2, original.y + original.height / 2);
+        await page.mouse.move(
+          original.x + original.width / 2,
+          original.y + original.height / 2,
+        );
         await page.mouse.down();
-        await page.waitForFunction(() => +getComputedStyle(document.querySelector("#origClip")).opacity === 1);
+        await page.waitForFunction(
+          () =>
+            +getComputedStyle(document.querySelector("#origClip")).opacity ===
+            1,
+        );
         assert(await page.evaluate(() => compare));
-        await page.screenshot({path: dest + "/" + engine + "-original-held-" + width + ".png"});
+        await page.screenshot({
+          path: dest + "/" + engine + "-original-held-" + width + ".png",
+        });
         await page.mouse.up();
         assert.equal(await page.evaluate(() => compare), false);
         await page.locator("#stage").focus();
         await page.keyboard.press("+");
-        await page.mouse.move(stage.x + stage.width / 2, stage.y + stage.height / 2);
+        await page.mouse.move(
+          stage.x + stage.width / 2,
+          stage.y + stage.height / 2,
+        );
         await page.mouse.wheel(0, -100);
-        assert.equal(await page.evaluate(() => zoom), 1, "desktop zoom removed");
+        assert.equal(
+          await page.evaluate(() => zoom),
+          1,
+          "desktop zoom removed",
+        );
         // Chromium sends actual two-finger touch events through the browser input stack.
         if (engine === "chromium") {
           const session = await page.context().newCDPSession(page),

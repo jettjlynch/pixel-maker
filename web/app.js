@@ -148,15 +148,20 @@ function premiumSlider(o) {
     o.onInput(v);
     hide();
   });
-  let pointer = null, startValue = "";
+  let pointer = null,
+    startValue = "";
   const move = (e) => {
     const r = el.getBoundingClientRect();
-    const fraction = Math.max(0, Math.min(1, (e.clientX - r.left - THUMB / 2) / (r.width - THUMB)));
+    const fraction = Math.max(
+      0,
+      Math.min(1, (e.clientX - r.left - THUMB / 2) / (r.width - THUMB)),
+    );
     const step = Number(el.step) || 1;
-    const next = min + Math.round(fraction * (max - min) / step) * step;
+    const next = min + Math.round((fraction * (max - min)) / step) * step;
     const before = el.value;
     el.value = String(next);
-    if (el.value !== before) el.dispatchEvent(new Event("input", { bubbles: true }));
+    if (el.value !== before)
+      el.dispatchEvent(new Event("input", { bubbles: true }));
     sync();
   };
   el.addEventListener("pointerdown", (e) => {
@@ -167,7 +172,11 @@ function premiumSlider(o) {
     startValue = el.value;
     activeSliders.add(el);
     clearTimeout(previewTimer);
-    try { el.setPointerCapture(pointer); } catch (_) { /* synthetic test events */ }
+    try {
+      el.setPointerCapture(pointer);
+    } catch (_) {
+      /* synthetic test events */
+    }
     show();
     move(e);
   });
@@ -177,13 +186,18 @@ function premiumSlider(o) {
     move(e);
   });
   const finish = (e) => {
-    if (pointer === null || (e.pointerId !== undefined && e.pointerId !== pointer)) return;
+    if (
+      pointer === null ||
+      (e.pointerId !== undefined && e.pointerId !== pointer)
+    )
+      return;
     if (e.type === "pointerup") move(e);
     const id = pointer;
     pointer = null;
     activeSliders.delete(el);
     if (el.hasPointerCapture(id)) el.releasePointerCapture(id);
-    if (el.value !== startValue) el.dispatchEvent(new Event("change", { bubbles: true }));
+    if (el.value !== startValue)
+      el.dispatchEvent(new Event("change", { bubbles: true }));
     schedule(); // Commit even after cancellation: the last displayed value wins.
     hide();
   };
@@ -357,7 +371,10 @@ function paint(r) {
 }
 // The exact engine runs only for committed state. Drag previews are disposable,
 // source-sampled grids; their dimensions always match the requested cell count.
-let previewSource = null, previewColours = [], previewPaletteKey = "", previewPalette = [];
+let previewSource = null,
+  previewColours = [],
+  previewPaletteKey = "",
+  previewPalette = [];
 const previewCanvas = document.createElement("canvas");
 function fastPreview() {
   if (previewSource !== src) {
@@ -371,33 +388,65 @@ function fastPreview() {
     previewColours = [];
     for (let i = 0; i < d.length; i += 4)
       if (d[i + 3] >= 128) previewColours.push([d[i], d[i + 1], d[i + 2]]);
-    previewColours.sort((a, b) => (a[0]*.2126+a[1]*.7152+a[2]*.0722)-(b[0]*.2126+b[1]*.7152+b[2]*.0722));
+    previewColours.sort(
+      (a, b) =>
+        a[0] * 0.2126 +
+        a[1] * 0.7152 +
+        a[2] * 0.0722 -
+        (b[0] * 0.2126 + b[1] * 0.7152 + b[2] * 0.0722),
+    );
   }
   const key = st.colors + "|" + st.palette;
   if (key !== previewPaletteKey) {
     previewPaletteKey = key;
     const colours = previewColours.length ? previewColours : [[0, 0, 0]];
     const n = Math.min(st.colors, colours.length);
-    previewPalette = mapPalette(Array.from({length:n}, (_, i) => colours[Math.min(colours.length-1, Math.floor((i+.5)*colours.length/n))]), st.palette);
+    previewPalette = mapPalette(
+      Array.from(
+        { length: n },
+        (_, i) =>
+          colours[
+            Math.min(
+              colours.length - 1,
+              Math.floor(((i + 0.5) * colours.length) / n),
+            )
+          ],
+      ),
+      st.palette,
+    );
   }
-  const W = st.cells, [, , sw, sh] = cropBox(st.square), H = Math.max(1, Math.round(W * sh / sw));
+  const W = st.cells,
+    [, , sw, sh] = cropBox(st.square),
+    H = Math.max(1, Math.round((W * sh) / sw));
   previewCanvas.width = W;
   previewCanvas.height = H;
   const ctx = previewCanvas.getContext("2d", { willReadFrequently: true });
   ctx.drawImage(srcCanvas, ...cropBox(st.square), 0, 0, W, H);
-  const d = ctx.getImageData(0, 0, W, H).data, idx = new Int16Array(W * H), lookup = new Map();
+  const d = ctx.getImageData(0, 0, W, H).data,
+    idx = new Int16Array(W * H),
+    lookup = new Map();
   // A small RGB lookup bounds nearest-colour work, even on a large grid.
   for (let i = 0; i < idx.length; i++) {
     const o = i * 4;
-    if (d[o+3] < 128) { idx[i] = -1; continue; }
-    const key = (d[o] >> 4) * 256 + (d[o+1] >> 4) * 16 + (d[o+2] >> 4);
+    if (d[o + 3] < 128) {
+      idx[i] = -1;
+      continue;
+    }
+    const key = (d[o] >> 4) * 256 + (d[o + 1] >> 4) * 16 + (d[o + 2] >> 4);
     let best = lookup.get(key);
     if (best === undefined) {
       let distance = Infinity;
       best = 0;
       for (let j = 0; j < previewPalette.length; j++) {
-        const p = previewPalette[j], v = (d[o]-p[0])**2+(d[o+1]-p[1])**2+(d[o+2]-p[2])**2;
-        if (v < distance) { best = j; distance = v; }
+        const p = previewPalette[j],
+          v =
+            (d[o] - p[0]) ** 2 +
+            (d[o + 1] - p[1]) ** 2 +
+            (d[o + 2] - p[2]) ** 2;
+        if (v < distance) {
+          best = j;
+          distance = v;
+        }
       }
       lookup.set(key, best);
     }
@@ -412,11 +461,19 @@ let renderWorker = null,
   appliedToken = 0,
   renderQuality = "none";
 try {
-  const url = URL.createObjectURL(new Blob([ENGINE_WORKER_SOURCE + `
+  const url = URL.createObjectURL(
+    new Blob(
+      [
+        ENGINE_WORKER_SOURCE +
+          `
 onmessage=e=>{const d=e.data;if(d.src){src=d.src;cache={key:"",grid:null};}
 try { const r=pixelate(d.o); const base=d.previews?pixelate({...d.o,cells:Math.min(d.o.cells,48),palette:"auto"}):null;
 postMessage({id:d.id,r,base,previewKey:d.previewKey}); }
-catch(error){postMessage({id:d.id,error:String(error)});}};`], { type: "text/javascript" }));
+catch(error){postMessage({id:d.id,error:String(error)});}};`,
+      ],
+      { type: "text/javascript" },
+    ),
+  );
   renderWorker = new Worker(url);
   URL.revokeObjectURL(url);
   renderWorker.onmessage = (e) => {
@@ -437,7 +494,9 @@ catch(error){postMessage({id:d.id,error:String(error)});}};`], { type: "text/jav
     toast("Preview uses compatibility mode.");
     schedule();
   };
-} catch (e) { renderWorker = null; }
+} catch (e) {
+  renderWorker = null;
+}
 function dispatchRender() {
   if (workerBusy || !pendingRender) return;
   const job = pendingRender;
@@ -445,11 +504,22 @@ function dispatchRender() {
   if (job.id !== token) return;
   if (!renderWorker) {
     applyRender(pixelate(job.o), job.id);
-    if (job.previews) applyPreviews(pixelate({...job.o, cells:Math.min(job.o.cells,48), palette:"auto"}), job.previewKey);
+    if (job.previews)
+      applyPreviews(
+        pixelate({
+          ...job.o,
+          cells: Math.min(job.o.cells, 48),
+          palette: "auto",
+        }),
+        job.previewKey,
+      );
     return;
   }
   const message = { ...job };
-  if (workerSource !== src) { message.src = src; workerSource = src; }
+  if (workerSource !== src) {
+    message.src = src;
+    workerSource = src;
+  }
   workerBusy = true;
   renderWorker.postMessage(message);
 }
@@ -470,10 +540,15 @@ function applyRender(r, mine, quality = "full") {
     ready = true;
     body.classList.add("shown");
     out.classList.add("in");
-    spring(stage, 1, (v) => {
-      stage.style.opacity = v;
-      stage.style.transform = `scale(${0.975 + 0.025 * v})`;
-    }, 0);
+    spring(
+      stage,
+      1,
+      (v) => {
+        stage.style.opacity = v;
+        stage.style.transform = `scale(${0.975 + 0.025 * v})`;
+      },
+      0,
+    );
   } else out.classList.add("in");
 }
 function draw() {
@@ -485,7 +560,12 @@ function draw() {
     return;
   }
   const key = JSON.stringify([st.cells, st.colors, st.clean, st.dither]);
-  pendingRender = { id: token, o: { ...st }, previews: key !== previewKey, previewKey: key };
+  pendingRender = {
+    id: token,
+    o: { ...st },
+    previews: key !== previewKey,
+    previewKey: key,
+  };
   dispatchRender();
 }
 function schedule() {
@@ -495,7 +575,9 @@ function schedule() {
   $("#exportBtn").disabled = true;
   if (!raf) raf = requestAnimationFrame(draw);
 }
-window.addEventListener("pagehide", () => { if (renderWorker) renderWorker.terminate(); });
+window.addEventListener("pagehide", () => {
+  if (renderWorker) renderWorker.terminate();
+});
 function updateSizeLabel() {
   if (!res) return;
   $("#pngPx").textContent =
@@ -596,8 +678,13 @@ document.addEventListener("paste", (ev) => {
 // A data URL keeps the bundled sample canvas-readable even on file:// pages.
 const waveImage = new Image();
 waveImage.onload = () => {
-  const image = loadCanvasFrom(waveImage, waveImage.naturalWidth, waveImage.naturalHeight);
-  const photo = $("#demoPhoto"), pixel = $("#demoPixel");
+  const image = loadCanvasFrom(
+    waveImage,
+    waveImage.naturalWidth,
+    waveImage.naturalHeight,
+  );
+  const photo = $("#demoPhoto"),
+    pixel = $("#demoPixel");
   photo.width = image.width;
   photo.height = image.height;
   photo.getContext("2d").drawImage(image, 0, 0);
@@ -610,7 +697,8 @@ waveImage.onload = () => {
   pixel.getContext("2d").putImageData(toImageData(example, 1), 0, 0);
   ({ src, srcCanvas, cache } = saved);
 };
-waveImage.onerror = () => toast("Could not load the sample. Choose a photo instead.");
+waveImage.onerror = () =>
+  toast("Could not load the sample. Choose a photo instead.");
 waveImage.src = GREAT_WAVE_SOURCE;
 
 /* Image tools: one transform for both layers; clipping stays in screen space. */
@@ -848,10 +936,7 @@ window.addEventListener("resize", () => {
   view();
 });
 side.addEventListener("focusin", (e) => {
-  if (
-    !sheetOpen &&
-    e.target.closest(".sliders,.col-control,.export-options")
-  )
+  if (!sheetOpen && e.target.closest(".sliders,.col-control,.export-options"))
     settleSheet(true);
 });
 
@@ -864,7 +949,11 @@ function applyPreviews(base, key) {
     const c = b.querySelector("canvas");
     c.width = base.W;
     c.height = base.H;
-    c.getContext("2d").putImageData(toImageData({ ...base, pal: mapPalette(base.pal, b.dataset.v) }, 1), 0, 0);
+    c.getContext("2d").putImageData(
+      toImageData({ ...base, pal: mapPalette(base.pal, b.dataset.v) }, 1),
+      0,
+      0,
+    );
   });
 }
 function queuePreviews() {
@@ -1005,9 +1094,15 @@ function exportResult(transparent) {
 async function exportBlob(format = exportFormat) {
   if (!src) throw Error("Choose a photo first.");
   const start = performance.now();
-  while (raf || pendingRender || appliedToken !== token || renderQuality !== "full") {
-    if (performance.now() - start > 30000) throw Error("The image is still rendering. Try again.");
-    await new Promise(resolve => setTimeout(resolve, 16));
+  while (
+    raf ||
+    pendingRender ||
+    appliedToken !== token ||
+    renderQuality !== "full"
+  ) {
+    if (performance.now() - start > 30000)
+      throw Error("The image is still rendering. Try again.");
+    await new Promise((resolve) => setTimeout(resolve, 16));
   }
   if (!$("#customRow").hidden && !setCustomScale())
     throw Error("Choose a whole number from 1 to 32.");
