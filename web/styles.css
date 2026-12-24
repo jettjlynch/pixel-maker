@@ -1089,7 +1089,8 @@ body:has(#exportDialog[open]) .side {
   background: rgba(233, 242, 237, 0.08);
   border-radius: 12px;
 }
-#sizes {
+#sizes,
+#brickSizes {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 .segments button {
@@ -1267,5 +1268,43 @@ body:has(#exportDialog[open]) .side {
   * {
     transition: none !important;
     animation: none !important;
+  }
+}
+
+/* The style cards match the palette cards: three columns, even with two cards. */
+.style-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#styleChips {
+  padding: 2px;
+}
+#styleChips [data-style="bricks"] canvas,
+body.bricks #out {
+  image-rendering: auto;
+}
+@media (min-width: 900px) {
+  .palette-group .chips {
+    grid-auto-rows: 90px;
+    max-height: max(168px, calc(100dvh - 500px));
+    overflow-y: auto;
+    padding: 2px;
+  }
+  body.bricks .palette-group .chips {
+    max-height: max(168px, calc(100dvh - 580px));
+  }
+}
+@media (max-width: 899px) {
+  .side:not(.expanded) .style-group {
+    display: none;
+  }
+  body.bricks .palette-group .chips {
+    max-height: 84px;
+  }
+  body.bricks .card,
+  body.bricks .tweaks,
+  body.bricks .style-group {
+    gap: 4px;
   }
 }

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pixel-maker"
-version = "0.2.0"
+version = "0.3.0"
 description = "Photo to crisp, colour-accurate pixel art. Every cell is exactly one solid colour."
 readme = "README.md"
 requires-python = ">=3.9"

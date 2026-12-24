@@ -6,6 +6,23 @@ Turn photos into pixel art in your browser, on your Mac, or from Python.
 
 ![Pixel Maker with The Great Wave loaded](examples/app.png)
 
+## Bricks
+
+Choose **Bricks** under **Pixel style** to turn every pixel into a studded plate. **Vibrance** makes the colours stronger or softer.
+
+![The Great Wave in Bricks](examples/bricks.png)
+
+Bricks export as PNG in four sizes:
+
+| Size | Pixels per brick | A 64 × 44 grid becomes |
+| --- | --- | --- |
+| Small | 32 | 2,048 × 1,408 |
+| Medium | 64 | 4,096 × 2,816 |
+| Large | 128 | 8,192 × 5,632 |
+| Full | 512 | 32,768 × 22,528 |
+
+Full is meant for large prints: that example is about 100 MB. Bricks work in the web and Mac apps, not on the command line, and need a browser with [`CompressionStream`](https://developer.mozilla.org/en-US/docs/Web/API/CompressionStream).
+
 ## Try it live
 
 [Open Pixel Maker](https://jettjlynch.github.io/pixel-maker/)
@@ -46,7 +63,7 @@ OKLab sampling chooses a representative colour for each cell. Shared tone bands 
 | Folder | Purpose |
 | --- | --- |
 | `src/pixel_maker/` | Python library and command-line entry points |
-| `web/` | Offline editor: `index.html` markup, `styles.css`, `engine.js` processing, `sample.js` bundled Great Wave, `app.js` controls |
+| `web/` | Offline editor: `index.html` markup, `styles.css`, `engine.js` processing, `sample.js` bundled Great Wave, `app.js` controls, `bricks.js` brick renderer and streaming PNG writer, `bricks-material.js` brick lighting |
 | `app/` | Swift WebKit wrapper, bundle metadata, icon generator and build script |
 | `tests/` | Python regressions, JavaScript parity and browser interaction checks |
 | `examples/` | Example renders, source images and the README screenshot |
@@ -55,7 +72,7 @@ OKLab sampling chooses a representative colour for each cell. Shared tone bands 
 
 Python stages live in `sampling.py`, `quantize.py` and `cleanup.py`. `colour.py` handles colour-space conversions; `result.py` and `svg.py` render outputs. `core.py` connects the stages. `palettes.py` holds preset colours, and `cli.py` handles command-line options.
 
-The browser loads classic scripts so local files work without a server. `engine.js` supplies the same functions to a Blob worker; the main thread provides a fallback. The Mac build bundles all five web files. Pages publishes that same folder.
+The browser loads classic scripts so local files work without a server. `engine.js` supplies the same functions to a Blob worker; the main thread provides a fallback. The Mac build bundles the web files. Pages publishes the same folder.
 
 ## Development and checks
 
@@ -68,6 +85,7 @@ npm install --no-save --package-lock=false playwright
 npx playwright install chromium webkit
 mkdir -p evidence/browser
 node tests/studio_check.cjs evidence/browser
+node tests/bricks_check.cjs evidence/browser
 node tests/render_check.js chromium 1280 800 tests/fixtures/sunset_sample.png
 bash app/build.sh
 ```
@@ -83,5 +101,7 @@ The browser suite covers controls, gestures, exports and decoded output pixels. 
 [MIT](LICENSE).
 
 ## Credits
+
+The brick textures are generated images, made for this project.
 
 The Great Wave off Kanagawa, after Hokusai, is public domain. The bundled image is a modern recut copy, referenced from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:The_Great_Wave_off_Kanagawa.jpg). The 4,335 × 2,990 scan scales to the bundled 1,800 × 1,241 image; exact scan provenance is not verified.

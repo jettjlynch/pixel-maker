@@ -92,19 +92,17 @@ async function sliders(page, dest, engine, input, strict = true) {
           type === "up" || type === "cancel" ? [] : [{ x, y, id: 1 }],
       });
     else if (input === "synthetic-touch")
-      await page
-        .locator("#" + id)
-        .dispatchEvent("pointer" + type, {
-          pointerType: "touch",
-          pointerId: 19,
-          isPrimary: true,
-          clientX: x,
-          clientY: y,
-          button: 0,
-          buttons: type === "up" ? 0 : 1,
-          bubbles: true,
-          cancelable: true,
-        });
+      await page.locator("#" + id).dispatchEvent("pointer" + type, {
+        pointerType: "touch",
+        pointerId: 19,
+        isPrimary: true,
+        clientX: x,
+        clientY: y,
+        button: 0,
+        buttons: type === "up" ? 0 : 1,
+        bubbles: true,
+        cancelable: true,
+      });
     else {
       if (type === "move" || type === "down") await page.mouse.move(x, y);
       if (type === "down") await page.mouse.down();
@@ -372,17 +370,8 @@ async function renderRaces(page, dest, engine) {
       null,
       { timeout: 60000 },
     );
-  const oldEngine = require("child_process").execFileSync(
-    "git",
-    ["show", "f4016b7:web/engine.js"],
-    { cwd: root, encoding: "utf8" },
-  );
-  const currentEngine = fs.readFileSync(root + "/web/engine.js", "utf8");
-  assert.equal(
-    currentEngine.slice(currentEngine.indexOf("const BAYER")),
-    oldEngine.slice(oldEngine.indexOf("const BAYER")),
-    "processing engine unchanged; only palette definitions added",
-  );
+  // Run the same engine on the page itself, to compare with the worker's result.
+  const engineSource = fs.readFileSync(root + "/web/engine.js", "utf8");
   const results = [];
   for (const [cells, colors, palette, dither] of [
     [64, 16, "auto", false],
@@ -413,18 +402,17 @@ async function renderRaces(page, dest, engine) {
         pal: r.pal,
       });
       return { expected: pack(expected), actual: pack(res), o: { ...st } };
-    }, oldEngine);
+    }, engineSource);
     assert.deepEqual(
       data.actual,
       data.expected,
-      "committed result matches original engine",
+      "the worker and the page render the same cells",
     );
     const hash = (v) =>
       crypto.createHash("sha256").update(JSON.stringify(v)).digest("hex");
     results.push({
       options: data.o,
-      before: hash(data.expected),
-      after: hash(data.actual),
+      hash: hash(data.actual),
     });
   }
   // The old-result hole was between input and the next animation frame.
@@ -490,16 +478,14 @@ async function renderRaces(page, dest, engine) {
   // Canceled touch and lost capture must both commit and leave no drag owner.
   for (const type of ["pointercancel", "lostpointercapture"]) {
     const box = await page.locator("#size").boundingBox();
-    await page
-      .locator("#size")
-      .dispatchEvent("pointerdown", {
-        pointerId: 51,
-        pointerType: "touch",
-        isPrimary: true,
-        button: 0,
-        clientX: box.x + box.width * 0.4,
-        clientY: box.y + 22,
-      });
+    await page.locator("#size").dispatchEvent("pointerdown", {
+      pointerId: 51,
+      pointerType: "touch",
+      isPrimary: true,
+      button: 0,
+      clientX: box.x + box.width * 0.4,
+      clientY: box.y + 22,
+    });
     await page
       .locator("#size")
       .dispatchEvent(type, { pointerId: 51, pointerType: "touch" });
@@ -527,7 +513,7 @@ async function renderRaces(page, dest, engine) {
         keyboardEndpoints: "PASS",
         engineSha256: crypto
           .createHash("sha256")
-          .update(oldEngine)
+          .update(engineSource)
           .digest("hex"),
       },
       null,

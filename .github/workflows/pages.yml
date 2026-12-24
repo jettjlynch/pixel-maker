@@ -17,7 +17,7 @@ jobs:
       - name: Stage only the public app
         run: |
           mkdir public
-          cp web/index.html web/styles.css web/engine.js web/sample.js web/app.js public/
+          rsync -a --exclude='_bak/' web/ public/
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           path: public

@@ -92,7 +92,7 @@ const [, , eng, W, H, photo] = process.argv;
       verify("sweep" + round);
       steps++;
     }
-    for (const c of document.querySelectorAll(".chip")) {
+    for (const c of document.querySelectorAll("#palChips .chip")) {
       c.click();
       set($("#size"), 20 + Math.random() * 70);
       await raf();

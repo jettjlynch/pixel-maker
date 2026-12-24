@@ -62,17 +62,19 @@ fs.mkdirSync(dest, { recursive: true });
                 ...document.querySelectorAll(
                   ".sliders .lab > *, .col-control .lab > *",
                 ),
-              ].map((el) => {
-                const range = document.createRange();
-                range.selectNodeContents(el);
-                const b = range.getBoundingClientRect();
-                return {
-                  text: el.textContent,
-                  left: b.left - card.left,
-                  right: card.right - b.right,
-                  opacity: +getComputedStyle(el).opacity,
-                };
-              });
+              ]
+                .filter((el) => el.offsetParent)
+                .map((el) => {
+                  const range = document.createRange();
+                  range.selectNodeContents(el);
+                  const b = range.getBoundingClientRect();
+                  return {
+                    text: el.textContent,
+                    left: b.left - card.left,
+                    right: card.right - b.right,
+                    opacity: +getComputedStyle(el).opacity,
+                  };
+                });
               return {
                 left: x - radius - card.left,
                 right: card.right - x - radius,

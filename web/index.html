@@ -123,6 +123,51 @@
                 aria-label="Palette"
               ></div>
             </div>
+            <div class="style-group">
+              <div class="lab">
+                <span>Pixel style</span><b id="styleV">Pixels</b>
+              </div>
+              <div
+                class="chips"
+                id="styleChips"
+                role="group"
+                aria-label="Pixel style"
+              >
+                <button
+                  class="chip"
+                  type="button"
+                  data-style="pixels"
+                  aria-pressed="true"
+                >
+                  <canvas aria-hidden="true"></canvas><small>Pixels</small>
+                </button>
+                <button
+                  class="chip"
+                  type="button"
+                  data-style="bricks"
+                  aria-pressed="false"
+                >
+                  <canvas aria-hidden="true"></canvas><small>Bricks</small>
+                </button>
+              </div>
+            </div>
+            <div class="slim col-control" id="vibranceRow" hidden>
+              <div class="lab">
+                <span>Vibrance</span><b id="vibranceV">0</b>
+              </div>
+              <div class="sl" id="slVibrance">
+                <input
+                  type="range"
+                  id="vibrance"
+                  min="-100"
+                  max="100"
+                  step="1"
+                  value="0"
+                  aria-label="Brick vibrance"
+                />
+                <div class="ticks" id="tkVibrance"></div>
+              </div>
+            </div>
           </div>
         </div>
         <div class="actions">
@@ -161,6 +206,23 @@
               Custom
             </button>
           </div>
+          <div
+            class="segments"
+            id="brickSizes"
+            role="group"
+            aria-label="Size"
+            hidden
+          >
+            <button type="button" data-size="32" aria-pressed="false">
+              Small</button
+            ><button type="button" data-size="64" aria-pressed="true">
+              Medium</button
+            ><button type="button" data-size="128" aria-pressed="false">
+              Large</button
+            ><button type="button" data-size="512" aria-pressed="false">
+              Full
+            </button>
+          </div>
           <label class="custom-scale" id="customRow" hidden
             >Scale<input
               id="customScale"
@@ -197,6 +259,8 @@
 
     <script src="engine.js"></script>
     <script src="sample.js"></script>
+    <script src="bricks-material.js"></script>
+    <script src="bricks.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

@@ -84,7 +84,7 @@ if (!dest) throw Error("Evidence directory required");
           });
         }
         const thumbs = await page.evaluate(() =>
-          [...document.querySelectorAll(".chip canvas")].map((c) =>
+          [...document.querySelectorAll("#palChips .chip canvas")].map((c) =>
             c.toDataURL(),
           ),
         );
@@ -95,7 +95,7 @@ if (!dest) throw Error("Evidence directory required");
         await page.waitForTimeout(150);
         assert.notDeepEqual(
           await page.evaluate(() =>
-            [...document.querySelectorAll(".chip canvas")].map((c) =>
+            [...document.querySelectorAll("#palChips .chip canvas")].map((c) =>
               c.toDataURL(),
             ),
           ),
@@ -246,6 +246,7 @@ if (!dest) throw Error("Evidence directory required");
         await settle();
         assert(await page.evaluate(() => exportDialog.open));
         await page.keyboard.press("Escape");
+        await page.waitForFunction(() => !exportDialog.open);
         assert.equal(await page.evaluate(() => exportDialog.open), false);
         assert.equal(
           await page
@@ -397,7 +398,7 @@ if (!dest) throw Error("Evidence directory required");
         assert(await page.evaluate(() => zoom === 1 && !compare));
         assert.notDeepEqual(
           await page.evaluate(() =>
-            [...document.querySelectorAll(".chip canvas")].map((c) =>
+            [...document.querySelectorAll("#palChips .chip canvas")].map((c) =>
               c.toDataURL(),
             ),
           ),

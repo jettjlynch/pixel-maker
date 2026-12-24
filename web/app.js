@@ -1,6 +1,11 @@
 // Editor controls, previews, gestures, file loading and export actions.
 "use strict";
 const $ = (s) => document.querySelector(s);
+// Mark one button in a group as pressed.
+const setPressed = (group, isPressed) =>
+  $(group)
+    .querySelectorAll("button")
+    .forEach((b) => b.setAttribute("aria-pressed", isPressed(b)));
 /* ---------- UI ---------- */
 const PAL_NAMES = {
   auto: "Original",
@@ -17,6 +22,8 @@ const PAL_NAMES = {
   night: "Night",
 };
 const st = {
+  style: "pixels",
+  vibrance: 0,
   cells: 64,
   colors: 16,
   palette: "auto",
@@ -34,6 +41,7 @@ const st = {
 let res = null,
   raf = 0,
   exportScale = 8,
+  brickSize = 64,
   ready = false,
   frame = { w: 0, h: 0, dpr: 0 },
   token = 0;
@@ -233,6 +241,42 @@ premiumSlider({
     schedule();
   },
 });
+premiumSlider({
+  input: "#vibrance",
+  ticks: "#tkVibrance",
+  magnet: 1,
+  stops: [-100, 0, 100],
+  onInput: (v) => {
+    st.vibrance = v / 100;
+    $("#vibranceV").textContent = v > 0 ? "+" + v : v;
+    schedule();
+  },
+});
+$("#vibrance").addEventListener("change", () => schedule());
+function setStyle(style) {
+  const bricks = style === "bricks";
+  st.style = style;
+  body.classList.toggle("bricks", bricks);
+  $("#styleV").textContent = bricks ? "Bricks" : "Pixels";
+  setPressed("#styleChips", (b) => b.dataset.style === style);
+  $("#vibranceRow").hidden = !bricks;
+  // Bricks are photographic, so they export as PNG only and have their own sizes.
+  if (bricks) {
+    exportFormat = "png";
+    setPressed("#formats", (b) => b.dataset.format === "png");
+  }
+  $("#formats").hidden = $("#sizes").hidden = bricks;
+  $("#brickSizes").hidden = !bricks;
+  $("#customRow").hidden =
+    bricks ||
+    $('[data-scale="custom"]').getAttribute("aria-pressed") !== "true";
+  schedule();
+}
+$("#styleChips")
+  .querySelectorAll("button")
+  .forEach((b) => {
+    b.onclick = () => setStyle(b.dataset.style);
+  });
 st.cells = cellsOf(+sizeEl.value);
 $("#cellsV").textContent = gridOf(st.cells);
 $("#colorsV").textContent = st.colors;
@@ -333,6 +377,10 @@ let img32 = null,
   colMap = null,
   rowMap = null;
 function paint(r) {
+  if (st.style === "bricks") {
+    Bricks.paint(out, r, st.vibrance);
+    return;
+  }
   const cw = out.width,
     ch = out.height,
     ctx = out.getContext("2d");
@@ -525,12 +573,24 @@ function dispatchRender() {
 }
 function applyRender(r, mine, quality = "full") {
   if (!r || mine !== token) return;
+  if (st.style === "bricks" && !Bricks.loaded) {
+    // Preview once the material is ready, unless a newer render replaced this one.
+    Bricks.load()
+      .then(() => {
+        if (mine === token) applyRender(r, mine, quality);
+      })
+      .catch(() =>
+        toast("Could not load the brick material. Choose Pixels or reload."),
+      );
+    return;
+  }
   // Direct manipulation must not reveal the previous grid through a spring.
   const previous = $("#previous");
   springs.delete(previous);
   previous.style.opacity = 0;
   res = r;
   paint(r);
+  updateStylePreviews(r);
   appliedToken = mine;
   renderQuality = quality;
   $("#exportBtn").disabled = quality !== "full";
@@ -578,12 +638,45 @@ function schedule() {
 window.addEventListener("pagehide", () => {
   if (renderWorker) renderWorker.terminate();
 });
+// The style cards show the current colours, so they change with the palette.
+let stylePreviewKey = "";
+function updateStylePreviews(r) {
+  if (!Bricks.loaded) return;
+  const key = JSON.stringify([r.pal, st.vibrance]);
+  if (key === stylePreviewKey) return;
+  stylePreviewKey = key;
+  const sample = {
+    W: 4,
+    H: 3,
+    pal: r.pal,
+    idx: Int16Array.from({ length: 12 }, (_, i) => i % r.pal.length),
+  };
+  const pixels = $("#styleChips [data-style='pixels'] canvas");
+  pixels.width = 4;
+  pixels.height = 3;
+  pixels.getContext("2d").putImageData(toImageData(sample, 1), 0, 0);
+  const bricks = $("#styleChips [data-style='bricks'] canvas");
+  bricks.width = 192;
+  bricks.height = 144;
+  Bricks.paint(bricks, sample, st.vibrance);
+}
+Bricks.load()
+  .then(() => {
+    if (res) updateStylePreviews(res);
+  })
+  .catch(() => {});
 function updateSizeLabel() {
   if (!res) return;
-  $("#pngPx").textContent =
-    res.W * exportScale + " × " + res.H * exportScale + " px";
+  const bricks = st.style === "bricks",
+    scale = bricks ? brickSize : exportScale;
+  $("#pngPx").textContent = res.W * scale + " × " + res.H * scale + " px";
   $("#exportHint").textContent =
-    "Each pixel becomes a " + exportScale + " × " + exportScale + " block.";
+    "Each " +
+    (bricks ? "brick is " : "pixel becomes a ") +
+    scale +
+    " × " +
+    scale +
+    (bricks ? " pixels." : " block.");
   $("#saveExport").textContent = "Save " + exportFormat.toUpperCase();
 }
 window.addEventListener("resize", () => {
@@ -985,6 +1078,8 @@ function save(blob, name) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
+// Brick exports are streamed, so they can exceed the canvas limit used for pixels.
+const MAX_BRICK_PIXELS = 800000000;
 let exportFormat = "png",
   exportBusy = false;
 const exportDialog = $("#exportDialog");
@@ -1034,9 +1129,7 @@ $("#formats")
     (b) =>
       (b.onclick = () => {
         exportFormat = b.dataset.format;
-        $("#formats")
-          .querySelectorAll("button")
-          .forEach((x) => x.setAttribute("aria-pressed", x === b));
+        setPressed("#formats", (x) => x === b);
         updateSizeLabel();
         const file = new File([""], "pixel-art." + exportFormat, {
           type: exportFormat === "png" ? "image/png" : "image/svg+xml",
@@ -1053,9 +1146,7 @@ $("#sizes")
   .forEach(
     (b) =>
       (b.onclick = () => {
-        $("#sizes")
-          .querySelectorAll("button")
-          .forEach((x) => x.setAttribute("aria-pressed", x === b));
+        setPressed("#sizes", (x) => x === b);
         const custom = b.dataset.scale === "custom";
         $("#customRow").hidden = !custom;
         if (custom) {
@@ -1068,6 +1159,16 @@ $("#sizes")
         }
       }),
   );
+$("#brickSizes")
+  .querySelectorAll("button")
+  .forEach((b) => {
+    b.onclick = () => {
+      setPressed("#brickSizes", (x) => x === b);
+      brickSize = +b.dataset.size;
+      exportStatus("");
+      updateSizeLabel();
+    };
+  });
 function setCustomScale() {
   const n = Number($("#customScale").value);
   if (!Number.isInteger(n) || n < 1 || n > 32) {
@@ -1104,10 +1205,20 @@ async function exportBlob(format = exportFormat) {
       throw Error("The image is still rendering. Try again.");
     await new Promise((resolve) => setTimeout(resolve, 16));
   }
-  if (!$("#customRow").hidden && !setCustomScale())
+  if (st.style !== "bricks" && !$("#customRow").hidden && !setCustomScale())
     throw Error("Choose a whole number from 1 to 32.");
   const r = exportResult($("#transparent").checked),
     scale = exportScale;
+  if (st.style === "bricks") {
+    if (r.W * brickSize * r.H * brickSize > MAX_BRICK_PIXELS)
+      throw Error("That image is too large. Choose a smaller size.");
+    return Bricks.png(r, {
+      vibrance: st.vibrance,
+      size: brickSize,
+      onProgress: (done) =>
+        exportStatus("Rendering bricks… " + Math.floor(done * 100) + "%"),
+    });
+  }
   if (r.W * scale * r.H * scale > 32000000)
     throw Error("That image is too large. Choose a smaller scale.");
   if (format === "svg")
